@@ -1,0 +1,27 @@
+[package]
+name = "ridmi"
+version = "0.1.0"
+description = "Editor de Markdown rápido y minimalista"
+edition = "2021"
+rust-version = "1.77"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+
+# Agrupar varias instancias en una sola ventana en Windows/Linux
+# (en macOS el sistema lo hace nativamente vía RunEvent::Opened)
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+tauri-plugin-single-instance = "2"
+
+# Compilación release optimizada para arranque rápido:
+# binario pequeño (menos paginación de disco), sin símbolos, un solo codegen unit.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

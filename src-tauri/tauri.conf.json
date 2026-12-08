@@ -1,0 +1,78 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Ridmi",
+  "version": "0.1.0",
+  "identifier": "dev.ridmi.app",
+  "build": {
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Ridmi",
+        "width": 1000,
+        "height": 700,
+        "minWidth": 480,
+        "minHeight": 300,
+        "dragDropEnabled": true,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "DeveloperTool",
+    "shortDescription": "Editor de Markdown ultrarrápido",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": ["md", "markdown", "mdown", "mkd", "mdx"],
+        "name": "Documento Markdown",
+        "description": "Documento Markdown",
+        "role": "Editor"
+      },
+      {
+        "ext": ["json", "jsonc", "json5", "yaml", "yml", "toml", "xml", "ini", "cfg", "conf", "config", "properties", "env", "csv", "tsv", "editorconfig", "gitignore", "gitattributes", "gitconfig", "gitmodules", "dockerignore", "npmrc", "nvmrc", "prettierrc", "eslintrc", "babelrc", "stylelintrc", "htaccess", "lock", "desktop", "service", "timer", "socket"],
+        "name": "Configuración y datos",
+        "description": "Archivos de configuración y datos de texto",
+        "role": "Editor"
+      },
+      {
+        "ext": ["html", "htm", "css", "scss", "sass", "less", "styl", "js", "mjs", "cjs", "ts", "mts", "cts", "jsx", "tsx", "vue", "svelte", "astro", "hbs", "ejs", "pug"],
+        "name": "Web",
+        "description": "Archivos de desarrollo web",
+        "role": "Editor"
+      },
+      {
+        "ext": ["py", "pyi", "ipynb", "rb", "rake", "erb", "haml", "go", "rs", "c", "h", "cpp", "cc", "cxx", "hpp", "hh", "cs", "java", "kt", "kts", "scala", "groovy", "gradle", "swift", "m", "mm", "dart", "lua", "pl", "pm", "php", "r", "jl", "ex", "exs", "erl", "hrl", "hs", "clj", "cljs", "cljc", "edn", "fs", "fsi", "fsx", "zig", "nim", "cr", "v", "sol", "proto", "graphql", "gql", "tf", "tfvars", "hcl", "bzl", "gemspec", "podspec", "prisma", "sql", "asm", "s", "vb"],
+        "name": "Código fuente",
+        "description": "Código fuente en cualquier lenguaje",
+        "role": "Editor"
+      },
+      {
+        "ext": ["sh", "bash", "zsh", "fish", "ksh", "ps1", "psm1", "psd1", "bat", "cmd", "command", "bashrc", "zshrc", "profile", "bash_profile", "inputrc"],
+        "name": "Scripts",
+        "description": "Scripts de shell y del sistema",
+        "role": "Editor"
+      },
+      {
+        "ext": ["txt", "log", "patch", "diff", "rst", "adoc", "org", "tex", "bib", "nix"],
+        "name": "Texto",
+        "description": "Documentos de texto plano",
+        "role": "Editor"
+      }
+    ]
+  }
+}

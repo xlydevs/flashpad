@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ridmi</title>
+<style>
+  /* Paleta y tipografía (estilo xlyUI) */
+  :root {
+    color-scheme: light;
+    --bg: #f7f7f5;             /* fondo general */
+    --surface: #ffffff;        /* superficie flotante */
+    --fg: #37352f;             /* texto principal */
+    --fg-2: #787774;           /* texto secundario */
+    --placeholder: #b9b7b2;
+    --border: #e9e9e7;
+    --hover: rgba(55, 53, 47, 0.06);
+    --active: rgba(55, 53, 47, 0.09);
+    --accent: #2383e2;
+    --accent-soft: rgba(35, 131, 226, 0.14);
+    --accent-hover: #1e73c6;
+    --danger: #e03e3e;
+    --danger-hover: #c93636;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    display: flex; flex-direction: column;
+    background: var(--surface); color: var(--fg);
+    font: 16px/1.5 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          Helvetica, "Apple Color Emoji", Arial, sans-serif;
+    -webkit-user-select: none; user-select: none;
+  }
+
+  #tabbar {
+    display: flex; align-items: stretch; flex: 0 0 auto;
+    height: 40px; background: var(--bg); border-bottom: 1px solid var(--border);
+  }
+  #tablist { display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none; }
+  #tablist::-webkit-scrollbar { display: none; }
+  .tab {
+    display: flex; align-items: center; gap: 8px;
+    max-width: 240px; padding: 0 10px 0 16px; cursor: default;
+    color: var(--fg-2); background: transparent;
+    border-right: 1px solid var(--border);
+  }
+  .tab:hover { background: var(--hover); }
+  .tab.active { background: var(--surface); color: var(--fg); box-shadow: inset 0 -2px 0 var(--accent); }
+  .tab span.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+  .tab .close {
+    flex: 0 0 auto; width: 20px; height: 20px; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; line-height: 1; color: var(--fg-2); visibility: hidden;
+  }
+  .tab:hover .close, .tab.active .close { visibility: visible; }
+  .tab .close:hover { background: var(--hover); color: var(--danger); }
+  .tab .close.dirty:not(:hover)::before { content: "●"; font-size: 9px; color: var(--accent); }
+  .tab .close.dirty:hover::before { content: "×"; font-size: 15px; }
+  .tab .close.clean::before { content: "×"; font-size: 15px; }
+  #newtab {
+    flex: 0 0 auto; width: 38px; border: 0; background: transparent; color: var(--fg-2);
+    font-size: 20px; cursor: pointer;
+  }
+  #newtab:hover { color: var(--fg); background: var(--hover); }
+
+  #wrap { flex: 1 1 auto; position: relative; min-height: 0; background: var(--surface); }
+  #editor, #hl {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    padding: 24px 32px 32px; border: 0;
+    font: 16px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: pre-wrap; word-break: break-word; overflow-wrap: break-word; tab-size: 8;
+  }
+  #editor {
+    resize: none; outline: 0;
+    background: var(--surface); color: var(--fg);
+    caret-color: var(--accent);
+    -webkit-user-select: text; user-select: text;
+  }
+  /* Capa de resaltado detrás del textarea (solo con el buscador abierto). */
+  #hl { display: none; overflow: hidden; color: transparent; pointer-events: none; }
+  #wrap.finding #hl { display: block; }
+  #wrap.finding #editor { background: transparent; }
+  #hl mark { color: transparent; background: rgba(250, 204, 21, 0.38); border-radius: 2px; }
+  #hl mark.cur { background: rgba(245, 140, 0, 0.55); }
+
+  #find {
+    position: absolute; top: 8px; right: 20px; z-index: 2;
+    display: none; flex-direction: column; gap: 4px; padding: 4px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(15, 15, 15, 0.08);
+    font-size: 13px;
+  }
+  #wrap.finding #find { display: flex; }
+  #find .row { display: flex; align-items: center; gap: 2px; }
+  #find .row.repl { display: none; padding-left: 28px; }
+  #find.replacing .row.repl { display: flex; }
+  #findtoggle { transition: transform 0.12s; }
+  #find.replacing #findtoggle { transform: rotate(90deg); }
+  #find button.text { width: auto; padding: 0 8px; font-size: 13px; white-space: nowrap; }
+  #find input {
+    width: 220px; height: 26px; padding: 0 8px; border: 1px solid var(--border);
+    border-radius: 6px; outline: 0; font: inherit; color: var(--fg); background: var(--surface);
+    -webkit-user-select: text; user-select: text;
+  }
+  #find input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  #find input.nomatch { border-color: var(--danger); box-shadow: 0 0 0 2px rgba(224, 62, 62, 0.14); }
+  #find input::placeholder { color: var(--placeholder); }
+  #findcount {
+    min-width: 64px; padding: 0 6px; text-align: center; color: var(--fg-2);
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  #find button {
+    width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent;
+    color: var(--fg-2); font: inherit; font-size: 14px; cursor: pointer;
+  }
+  #find button:hover { background: var(--hover); color: var(--fg); }
+  #find button.on { background: var(--accent-soft); color: var(--accent); }
+  #findcase { font-size: 12px !important; font-weight: 600; }
+  #editor::placeholder { color: var(--placeholder); }
+  #editor::selection, #editor *::selection { background: var(--accent-soft); }
+
+  #status {
+    flex: 0 0 auto; display: flex; justify-content: space-between; gap: 12px;
+    padding: 4px 16px; font-size: 12px; color: var(--fg-2);
+    background: var(--bg); border-top: 1px solid var(--border);
+  }
+  #path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #path.error { color: var(--danger); }
+  #pos { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+  <div id="tabbar">
+    <div id="tablist"></div>
+    <button id="newtab" title="Nueva pestaña (Ctrl/Cmd+T)">+</button>
+  </div>
+  <div id="wrap">
+    <div id="hl" aria-hidden="true"></div>
+    <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off"
+              placeholder="Escribe aquí…"
+              aria-label="Contenido del archivo"></textarea>
+    <div id="find" role="search">
+      <div class="row">
+        <button id="findtoggle" title="Mostrar reemplazar (Ctrl/Cmd+Alt+F)">›</button>
+        <input id="findq" type="text" placeholder="Buscar" spellcheck="false"
+               autocapitalize="off" autocomplete="off" aria-label="Buscar en el documento">
+        <span id="findcount"></span>
+        <button id="findcase" title="Distinguir mayúsculas">Aa</button>
+        <button id="findprev" title="Anterior (Shift+Enter · Ctrl/Cmd+Shift+G)">↑</button>
+        <button id="findnext" title="Siguiente (Enter · Ctrl/Cmd+G)">↓</button>
+        <button id="findclose" title="Cerrar (Esc)">×</button>
+      </div>
+      <div class="row repl">
+        <input id="findr" type="text" placeholder="Reemplazar por" spellcheck="false"
+               autocapitalize="off" autocomplete="off" aria-label="Reemplazar por">
+        <button id="replone" class="text" title="Reemplazar y pasar a la siguiente (Enter)">Reemplazar</button>
+        <button id="replall" class="text" title="Reemplazar todas (Ctrl/Cmd+Enter)">Todas</button>
+      </div>
+    </div>
+  </div>
+  <div id="status">
+    <span id="path">Listo.</span>
+    <span id="pos">Ln 1, Col 1</span>
+  </div>
+
+<script>
+(() => {
+"use strict";
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+const appWindow = window.__TAURI__.window.getCurrentWindow();
+const dialog = window.__TAURI__.dialog;
+
+const IS_MAC = navigator.platform.toLowerCase().includes("mac");
+/* Debe coincidir con EXTENSIONS/BASENAMES en src-tauri/src/main.rs. */
+const OPENABLE_EXTS = new Set([
+  "md", "markdown", "mdown", "mkd", "mdx",
+  "json", "jsonc", "json5", "yaml", "yml", "toml", "xml", "ini", "cfg", "conf",
+  "config", "properties", "env", "csv", "tsv", "editorconfig", "gitignore",
+  "gitattributes", "gitconfig", "gitmodules", "dockerignore", "npmrc", "nvmrc",
+  "prettierrc", "eslintrc", "babelrc", "stylelintrc", "htaccess", "lock",
+  "desktop", "service", "timer", "socket",
+  "html", "htm", "css", "scss", "sass", "less", "styl", "js", "mjs", "cjs",
+  "ts", "mts", "cts", "jsx", "tsx", "vue", "svelte", "astro", "hbs", "ejs", "pug",
+  "py", "pyi", "ipynb", "rb", "rake", "erb", "haml", "go", "rs", "c", "h",
+  "cpp", "cc", "cxx", "hpp", "hh", "cs", "java", "kt", "kts", "scala", "groovy",
+  "gradle", "swift", "m", "mm", "dart", "lua", "pl", "pm", "php", "r", "jl",
+  "ex", "exs", "erl", "hrl", "hs", "clj", "cljs", "cljc", "edn", "fs", "fsi",
+  "fsx", "zig", "nim", "cr", "v", "sol", "proto", "graphql", "gql", "tf",
+  "tfvars", "hcl", "bzl", "gemspec", "podspec", "prisma", "sql", "asm", "s", "vb",
+  "sh", "bash", "zsh", "fish", "ksh", "ps1", "psm1", "psd1", "bat", "cmd",
+  "command", "bashrc", "zshrc", "profile", "bash_profile", "inputrc",
+  "txt", "log", "patch", "diff", "rst", "adoc", "org", "tex", "bib", "nix",
+]);
+const OPENABLE_NAMES = new Set([
+  "makefile", "dockerfile", "justfile", "jenkinsfile", "vagrantfile", "gemfile",
+  "rakefile", "procfile", "brewfile", "license", "licence", "copying", "readme",
+  "notice", "contributing", "changelog", "authors", "codeowners", "config",
+]);
+
+const tablist = document.getElementById("tablist");
+const newtabBtn = document.getElementById("newtab");
+const editor = document.getElementById("editor");
+const pathEl = document.getElementById("path");
+const posEl = document.getElementById("pos");
+const wrapEl = document.getElementById("wrap");
+const hlEl = document.getElementById("hl");
+const findQ = document.getElementById("findq");
+const findCount = document.getElementById("findcount");
+const findCaseBtn = document.getElementById("findcase");
+const findBox = document.getElementById("find");
+const findR = document.getElementById("findr");
+
+let tabs = [];            // { id, path|null, name, content, dirty }
+let activeId = null;
+let untitledCount = 0;
+let tabSeq = 0;
+let flashTimer = 0;
+
+const basename = p => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop();
+const extOf = p => { const b = basename(p); const i = b.lastIndexOf("."); return i < 0 ? "" : b.slice(i + 1).toLowerCase(); };
+const byId = id => tabs.find(t => t.id === id);
+const active = () => byId(activeId);
+
+function setStatus(text, isError) {
+  clearTimeout(flashTimer);
+  pathEl.textContent = text;
+  pathEl.classList.toggle("error", !!isError);
+  if (isError) flashTimer = setTimeout(() => setStatus(defaultStatus()), 5000);
+}
+function defaultStatus() {
+  const t = active();
+  return t ? (t.path || "Sin guardar (Ctrl/Cmd+S para guardar)") : "Listo.";
+}
+
+function updateTitle() {
+  const t = active();
+  const title = t ? `${t.dirty ? "● " : ""}${t.name} — Ridmi` : "Ridmi";
+  try { appWindow.setTitle(title); } catch { /* permiso no concedido */ }
+}
+
+function renderTabs() {
+  tablist.textContent = "";
+  for (const t of tabs) {
+    const el = document.createElement("div");
+    el.className = "tab" + (t.id === activeId ? " active" : "");
+    el.title = t.path || "Sin guardar";
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = t.name;
+    const close = document.createElement("span");
+    close.className = "close " + (t.dirty ? "dirty" : "clean");
+    close.title = "Cerrar pestaña";
+    close.addEventListener("click", e => { e.stopPropagation(); closeTab(t.id); });
+    el.append(name, close);
+    el.addEventListener("mousedown", e => { if (e.button === 1) { e.preventDefault(); closeTab(t.id); } });
+    el.addEventListener("click", () => activate(t.id));
+    tablist.appendChild(el);
+  }
+}
+
+function activate(id) {
+  const cur = active();
+  if (cur) cur.content = editor.value;
+  activeId = id;
+  const t = byId(id);
+  editor.value = t ? t.content : "";
+  editor.disabled = !t;
+  renderTabs();
+  setStatus(defaultStatus());
+  updateTitle();
+  updatePos();
+  if (find.open) findRun(true);
+  editor.focus();
+}
+
+function newTab(init) {
+  const t = {
+    id: ++tabSeq,
+    path: init?.path || null,
+    name: init?.name || (untitledCount === 0 ? "sin título.md" : `sin título ${untitledCount + 1}.md`),
+    content: init?.content || "",
+    dirty: init?.dirty ?? false,
+  };
+  if (!init?.path) untitledCount++;
+  tabs.push(t);
+  activate(t.id);
+  return t;
+}
+
+async function closeTab(id) {
+  const t = byId(id);
+  if (!t) return;
+  if (t.dirty) {
+    const discard = await dialog.ask(`“${t.name}” tiene cambios sin guardar. ¿Cerrar sin guardar?`, {
+      title: "Ridmi", kind: "warning", okLabel: "Descartar cambios", cancelLabel: "Cancelar",
+    });
+    if (!discard) return;
+  }
+  const idx = tabs.indexOf(t);
+  tabs = tabs.filter(x => x.id !== id);
+  if (!tabs.length) { invoke("quit_app"); return; }  // última pestaña cerrada → se acaba la app
+  activate(tabs[Math.max(0, idx - 1)].id);
+}
+
+async function save(as) {
+  const t = active();
+  if (!t) return;
+  try {
+    if (as || !t.path) {
+      const p = await invoke("pick_save_path", { fileName: t.name });
+      if (!p) return;
+      t.path = p;
+      t.name = basename(p);
+    }
+    invoke("write_file", { path: t.path, contents: editor.value }).then(err => {
+      if (err) { setStatus(`No se pudo guardar: ${err}`, true); return; }
+      t.content = editor.value;
+      t.dirty = false;
+      renderTabs();
+      setStatus(t.path);
+      updateTitle();
+    });
+  } catch (err) {
+    setStatus(`Error: ${err}`, true);
+  }
+}
+
+function isPathOpenable(p) {
+  return OPENABLE_EXTS.has(extOf(p)) || OPENABLE_NAMES.has(basename(p).toLowerCase());
+}
+
+async function openPaths(paths) {
+  let opened = 0;
+  for (const p of paths) {
+    if (!isPathOpenable(p)) continue;
+    const existing = tabs.find(t => t.path === p);
+    if (existing) { activate(existing.id); continue; }   // un archivo solo vive en una pestaña
+    try {
+      const content = await invoke("read_file", { path: p });
+      newTab({ path: p, name: basename(p), content, dirty: false });
+      opened++;
+    } catch (err) {
+      setStatus(`No se pudo abrir ${basename(p)}: ${err}`, true);
+    }
+  }
+  if (opened) dropEmptyInitialTab();
+  return opened;
+}
+
+/* Si se abrieron archivos, sobra la pestaña "sin título" inicial sin usar. */
+function dropEmptyInitialTab() {
+  if (tabs.length < 2) return;
+  const t = tabs[0];
+  if (!t.path && !t.dirty && t.content === "") {
+    tabs = tabs.filter(x => x !== t);
+    if (activeId === t.id) activate(tabs[0].id);
+  }
+}
+
+async function pickAndOpen() {
+  const paths = await invoke("pick_open_files");
+  if (paths && paths.length) await openPaths(paths);
+}
+
+function updatePos() {
+  const pos = editor.selectionStart;
+  const before = editor.value.slice(0, pos);
+  const line = (before.match(/\n/g) || []).length + 1;
+  const col = pos - before.lastIndexOf("\n");
+  posEl.textContent = `Ln ${line}, Col ${col}`;
+}
+
+/* ---- cierre total de la app (sin segundo plano) ---- */
+listen("close-requested", async () => {
+  const dirtyCount = tabs.filter(t => t.dirty).length;
+  if (!dirtyCount) { invoke("quit_app"); return; }
+  const quit = await dialog.ask(
+    `Hay ${dirtyCount} pestaña${dirtyCount > 1 ? "s" : ""} con cambios sin guardar. ¿Cerrar Ridmi de todas formas?`,
+    { title: "Ridmi", kind: "warning", okLabel: "Cerrar sin guardar", cancelLabel: "Cancelar" },
+  );
+  if (quit) invoke("quit_app");
+}).catch(() => invoke("quit_app"));   // si la UI está rota, cerrar sin preguntar
+
+/* ---- entrada de archivos ---- */
+listen("tauri://drag-drop", e => openPaths(e.payload?.paths || []));
+listen("open-paths", e => openPaths(e.payload || []));
+
+/* ---- buscador (Ctrl/Cmd+F) ---- */
+const MAX_MATCHES = 10000;
+const find = { open: false, matchCase: false, matches: [], cur: -1, raf: 0 };
+const escHtml = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function findOpen(withReplace) {
+  const sel = editor.value.slice(editor.selectionStart, editor.selectionEnd);
+  if (sel && !sel.includes("\n")) findQ.value = sel;
+  if (withReplace) findBox.classList.add("replacing");
+  find.open = true;
+  wrapEl.classList.add("finding");
+  const target = withReplace && findQ.value ? findR : findQ;
+  target.focus();
+  target.select();
+  findRun(false);
+}
+
+function findClose() {
+  if (!find.open) return;
+  const m = find.matches[find.cur];
+  find.open = false;
+  find.matches = [];
+  wrapEl.classList.remove("finding");
+  hlEl.textContent = "";
+  editor.focus();
+  if (m) editor.setSelectionRange(m[0], m[1]);
+}
+
+/* Recalcula coincidencias. keepPlace: mantener la actual (edición/cambio de pestaña);
+   si no, saltar a la primera desde el cursor del editor. */
+function findRun(keepPlace, fromPos) {
+  const q = findQ.value;
+  const text = editor.value;
+  const prev = find.matches[find.cur];
+  find.matches = [];
+  find.cur = -1;
+  if (q) {
+    const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), find.matchCase ? "g" : "gi");
+    let m;
+    while ((m = re.exec(text)) && find.matches.length < MAX_MATCHES) {
+      find.matches.push([m.index, m.index + m[0].length]);
+    }
+    if (find.matches.length) {
+      const from = fromPos ?? (keepPlace && prev ? prev[0] : editor.selectionStart);
+      const i = find.matches.findIndex(([a]) => a >= from);
+      find.cur = i < 0 ? 0 : i;
+    }
+  }
+  findRender(!keepPlace);
+}
+
+function findStep(dir) {
+  if (!find.open) { findOpen(); return; }
+  const n = find.matches.length;
+  if (!n) return;
+  find.cur = (find.cur + dir + n) % n;
+  findRender(true);
+}
+
+function findRender(reveal) {
+  const n = find.matches.length;
+  findQ.classList.toggle("nomatch", !!findQ.value && !n);
+  findCount.textContent = !findQ.value ? "" : n
+    ? `${find.cur + 1} de ${n}${n >= MAX_MATCHES ? "+" : ""}`
+    : "Sin resultados";
+
+  const text = editor.value;
+  let html = "", last = 0;
+  find.matches.forEach(([a, b], i) => {
+    html += escHtml(text.slice(last, a)) + `<mark${i === find.cur ? ' class="cur"' : ""}>` +
+            escHtml(text.slice(a, b)) + "</mark>";
+    last = b;
+  });
+  hlEl.innerHTML = html + escHtml(text.slice(last)) + " ";   // " ": el textarea muestra la última línea vacía
+  // Misma anchura útil que el textarea aunque tenga barra de scroll.
+  hlEl.style.paddingRight = (32 + editor.offsetWidth - editor.clientWidth) + "px";
+
+  const cur = hlEl.querySelector("mark.cur");
+  if (reveal && cur) {
+    const top = cur.offsetTop, h = editor.clientHeight;
+    if (top < editor.scrollTop + 40 || top > editor.scrollTop + h - 60) {
+      editor.scrollTop = Math.max(0, top - h / 3);
+    }
+  }
+  hlEl.scrollTop = editor.scrollTop;
+}
+
+/* Reemplaza [a, b) pasando por el historial del textarea, para que Ctrl/Cmd+Z lo deshaga. */
+function replaceRange(a, b, text) {
+  editor.focus();
+  editor.setSelectionRange(a, b);
+  if (!document.execCommand(text ? "insertText" : "delete", false, text)) {
+    editor.setRangeText(text, a, b, "end");   // sin execCommand: funciona, pero sin deshacer
+    editor.dispatchEvent(new Event("input"));
+  }
+}
+
+function replaceOne() {
+  const m = find.matches[find.cur];
+  if (!m) return;
+  const r = findR.value;
+  replaceRange(m[0], m[1], r);
+  findRun(true, m[0] + r.length);   // siguiente coincidencia tras lo reemplazado
+  findR.focus();
+}
+
+function replaceAll() {
+  const n = find.matches.length;
+  if (!n) return;
+  const r = findR.value, text = editor.value;
+  const start = find.matches[0][0], end = find.matches[n - 1][1];
+  let out = "", last = start;
+  for (const [a, b] of find.matches) { out += text.slice(last, a) + r; last = b; }
+  replaceRange(start, end, out);   // un solo paso de deshacer
+  findRun(true);
+  findR.focus();
+  setStatus(`${n} reemplazo${n > 1 ? "s" : ""}.`);
+}
+
+function toggleReplace() {
+  const on = findBox.classList.toggle("replacing");
+  (on ? findR : findQ).focus();
+}
+
+findQ.addEventListener("input", () => findRun(false));
+findR.addEventListener("keydown", e => {
+  const mod = IS_MAC ? e.metaKey : e.ctrlKey;
+  if (e.key === "Enter") { e.preventDefault(); mod ? replaceAll() : replaceOne(); }
+  else if (e.key === "Escape") { e.preventDefault(); findClose(); }
+});
+document.getElementById("findtoggle").addEventListener("click", toggleReplace);
+document.getElementById("replone").addEventListener("click", replaceOne);
+document.getElementById("replall").addEventListener("click", replaceAll);
+findQ.addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); findStep(e.shiftKey ? -1 : 1); }
+  else if (e.key === "Escape") { e.preventDefault(); findClose(); }
+});
+findCaseBtn.addEventListener("click", () => {
+  find.matchCase = !find.matchCase;
+  findCaseBtn.classList.toggle("on", find.matchCase);
+  findRun(true);
+  findQ.focus();
+});
+document.getElementById("findprev").addEventListener("click", () => { findStep(-1); findQ.focus(); });
+document.getElementById("findnext").addEventListener("click", () => { findStep(1); findQ.focus(); });
+document.getElementById("findclose").addEventListener("click", findClose);
+editor.addEventListener("scroll", () => { if (find.open) hlEl.scrollTop = editor.scrollTop; });
+editor.addEventListener("input", () => {
+  if (!find.open) return;
+  cancelAnimationFrame(find.raf);
+  find.raf = requestAnimationFrame(() => findRun(true));
+});
+window.addEventListener("resize", () => { if (find.open) findRender(false); });
+
+/* ---- atajos de teclado ---- */
+window.addEventListener("keydown", e => {
+  const mod = IS_MAC ? e.metaKey : e.ctrlKey;
+  if (!mod) {
+    if (e.key === "Escape" && find.open) { e.preventDefault(); findClose(); return; }
+    if (e.key === "Tab" && e.target === editor && !e.shiftKey) {
+      e.preventDefault();
+      editor.setRangeText("\t", editor.selectionStart, editor.selectionEnd, "end");
+      markDirty();
+    }
+    return;
+  }
+  const k = e.key.toLowerCase();
+  if (k === "s") { e.preventDefault(); save(e.shiftKey); }
+  else if (k === "o") { e.preventDefault(); pickAndOpen(); }
+  else if (k === "t") { e.preventDefault(); newTab(); }
+  else if (k === "w") { e.preventDefault(); if (activeId !== null) closeTab(activeId); }
+  else if (k === "f" || e.code === "KeyF") { e.preventDefault(); findOpen(e.altKey); }   // Alt+F en Mac da "ƒ"
+  else if (k === "g") { e.preventDefault(); findStep(e.shiftKey ? -1 : 1); }
+});
+
+function markDirty() {
+  const t = active();
+  if (!t) return;
+  t.dirty = editor.value !== t.content;
+  setStatus(defaultStatus());
+  updateTitle();
+  renderTabs();
+}
+
+editor.addEventListener("input", markDirty);
+editor.addEventListener("keyup", updatePos);
+editor.addEventListener("click", updatePos);
+document.addEventListener("selectionchange", () => { if (document.activeElement === editor) updatePos(); });
+
+newtabBtn.addEventListener("click", () => newTab());
+tablist.addEventListener("dblclick", e => { if (e.target === tablist) newTab(); });
+
+/* ---- arranque ---- */
+(async () => {
+  // 1º: archivos recibidos por CLI/odoc antes de que la UI existiera.
+  // Así un archivo abierto nunca convive con una pestaña vacía que luego desaparece.
+  const initial = await invoke("take_pending_open").catch(() => []);
+  if (initial.length) await openPaths(initial);
+  if (!tabs.length) newTab();
+  invoke("startup_ready").catch(() => {});
+})();
+})();
+</script>
+</body>
+</html>

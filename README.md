@@ -1,4 +1,4 @@
-# Ridmi
+# Flashpad
 
 Editor de texto y Markdown nativo para macOS, Windows y Linux. Abre y edita texto plano
 de programación (Markdown, config, código fuente…) con un requisito por encima del resto:
@@ -16,7 +16,7 @@ Un archivo por pestaña · Cierre real (sin segundo plano) · Binario de ~3 MB �
   bundler, sin red. El assets está embebido en el binario, así que arrancar es paginar ~3 MB.
 - **Perfil release afinado** (`src-tauri/Cargo.toml`): `lto`, `codegen-units = 1`, `strip`,
   `panic = "abort"` y `opt-level = "s"` para minimizar tamaño y trabajo de carga.
-- Arranque instrumentado: el binario escribe en stderr `[ridmi] listo (IPC) en …` (solo al
+- Arranque instrumentado: el binario escribe en stderr `[flashpad] listo (IPC) en …` (solo al
   lanzarlo desde terminal) con el tiempo desde `exec` hasta editor interactivo.
 
 Medido en Apple Silicon, proceso en frío (como un usuario real): **~0,33-0,8 s** hasta
@@ -52,7 +52,7 @@ completamente interactivo según carga del sistema.
 cd src-tauri && cargo run --release
 
 # binario optimizado
-cargo build --release   # → src-tauri/target/release/ridmi
+cargo build --release   # → src-tauri/target/release/flashpad
 ```
 
 ## Empaquetar
@@ -60,7 +60,7 @@ cargo build --release   # → src-tauri/target/release/ridmi
 ### macOS (bundle .app con asociación de archivos)
 
 ```bash
-./scripts/macos-app.sh   # genera Ridmi.app en la raíz del proyecto
+./scripts/macos-app.sh   # genera Flashpad.app en la raíz del proyecto
 ```
 
 Para un `.dmg` firmado, usa además `npx @tauri-apps/cli build`.
@@ -85,5 +85,5 @@ dist/index.html        → UI completa (pestañas, editor, atajos, estilos xlyUI
 src-tauri/src/main.rs  → comandos Rust: leer/guardar, diálogos, cola de apertura, cierre total
 src-tauri/tauri.conf.json
 scripts/gen_icons.py   → iconos (png/icns/ico) desde diseño procedural
-scripts/macos-app.sh   → empaqueta Ridmi.app con Info.plist y documentos .md
+scripts/macos-app.sh   → empaqueta Flashpad.app con Info.plist y documentos .md
 ```

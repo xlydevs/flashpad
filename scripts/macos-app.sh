@@ -1,5 +1,5 @@
 #!/bin/bash
-# Empaqueta Ridmi.app (macOS) a partir del binario release.
+# Empaqueta Flashpad.app (macOS) a partir del binario release.
 # Uso: ./scripts/macos-app.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -7,11 +7,11 @@ cd "$(dirname "$0")/.."
 echo "→ compilando (release)…"
 (cd src-tauri && cargo build --release)
 
-APP="Ridmi.app"
+APP="Flashpad.app"
 echo "→ ensamblando ${APP}…"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp src-tauri/target/release/ridmi "$APP/Contents/MacOS/ridmi"
+cp src-tauri/target/release/flashpad "$APP/Contents/MacOS/flashpad"
 cp src-tauri/icons/icon.icns "$APP/Contents/Resources/icon.icns"
 
 cat > "$APP/Contents/Info.plist" <<'EOF'
@@ -20,12 +20,12 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 <plist version="1.0">
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>es</string>
-  <key>CFBundleExecutable</key><string>ridmi</string>
+  <key>CFBundleExecutable</key><string>flashpad</string>
   <key>CFBundleIconFile</key><string>icon</string>
-  <key>CFBundleIdentifier</key><string>dev.ridmi.app</string>
+  <key>CFBundleIdentifier</key><string>io.github.xlydevs.flashpad</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>CFBundleName</key><string>Ridmi</string>
-  <key>CFBundleDisplayName</key><string>Ridmi</string>
+  <key>CFBundleName</key><string>Flashpad</string>
+  <key>CFBundleDisplayName</key><string>Flashpad</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
   <key>CFBundleVersion</key><string>1</string>

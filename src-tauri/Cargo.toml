@@ -1,7 +1,9 @@
 [package]
-name = "ridmi"
+name = "flashpad"
 version = "0.1.0"
-description = "Editor de Markdown rápido y minimalista"
+description = "A text and Markdown editor that opens instantly"
+license = "MIT"
+repository = "https://github.com/xlydevs/flashpad"
 edition = "2021"
 rust-version = "1.77"
 

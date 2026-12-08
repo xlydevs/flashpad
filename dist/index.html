@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ridmi</title>
+<title>Flashpad</title>
 <style>
   /* Paleta y tipografía (estilo xlyUI) */
   :root {
@@ -235,7 +235,7 @@ function defaultStatus() {
 
 function updateTitle() {
   const t = active();
-  const title = t ? `${t.dirty ? "● " : ""}${t.name} — Ridmi` : "Ridmi";
+  const title = t ? `${t.dirty ? "● " : ""}${t.name} — Flashpad` : "Flashpad";
   try { appWindow.setTitle(title); } catch { /* permiso no concedido */ }
 }
 
@@ -293,7 +293,7 @@ async function closeTab(id) {
   if (!t) return;
   if (t.dirty) {
     const discard = await dialog.ask(`“${t.name}” tiene cambios sin guardar. ¿Cerrar sin guardar?`, {
-      title: "Ridmi", kind: "warning", okLabel: "Descartar cambios", cancelLabel: "Cancelar",
+      title: "Flashpad", kind: "warning", okLabel: "Descartar cambios", cancelLabel: "Cancelar",
     });
     if (!discard) return;
   }
@@ -376,8 +376,8 @@ listen("close-requested", async () => {
   const dirtyCount = tabs.filter(t => t.dirty).length;
   if (!dirtyCount) { invoke("quit_app"); return; }
   const quit = await dialog.ask(
-    `Hay ${dirtyCount} pestaña${dirtyCount > 1 ? "s" : ""} con cambios sin guardar. ¿Cerrar Ridmi de todas formas?`,
-    { title: "Ridmi", kind: "warning", okLabel: "Cerrar sin guardar", cancelLabel: "Cancelar" },
+    `Hay ${dirtyCount} pestaña${dirtyCount > 1 ? "s" : ""} con cambios sin guardar. ¿Cerrar Flashpad de todas formas?`,
+    { title: "Flashpad", kind: "warning", okLabel: "Cerrar sin guardar", cancelLabel: "Cancelar" },
   );
   if (quit) invoke("quit_app");
 }).catch(() => invoke("quit_app"));   // si la UI está rota, cerrar sin preguntar

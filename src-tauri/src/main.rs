@@ -1,4 +1,4 @@
-// Ridmi — editor mínimo de texto y Markdown.
+// Flashpad — editor mínimo de texto y Markdown.
 // Prioridad #1: arranque instantáneo (sin plugins innecesarios, sin inicialización perezosa).
 // Prioridad #2: cerrar la ventana = terminar el proceso, sin residir en segundo plano.
 
@@ -84,7 +84,7 @@ fn quit_app(app: AppHandle) {
 
 #[tauri::command]
 fn startup_ready(app: AppHandle) {
-    eprintln!("[ridmi] listo (IPC) en {:?}", T0.get().unwrap().elapsed());
+    eprintln!("[flashpad] listo (IPC) en {:?}", T0.get().unwrap().elapsed());
     show_main_window(&app);
 }
 
@@ -109,7 +109,7 @@ fn take_pending_open(state: State<'_, PendingOpen>) -> Vec<String> {
     state.0.lock().unwrap().drain(..).collect()
 }
 
-/// Extensiones de texto que Ridmi abre, por categoría. Es la misma lista que
+/// Extensiones de texto que Flashpad abre, por categoría. Es la misma lista que
 /// `OPENABLE_EXTS` en dist/index.html y los grupos de tauri.conf.json y
 /// scripts/macos-app.sh; mantenlas sincronizadas. Solo se consulta al recibir
 /// rutas (CLI, odoc, re-instancia) y en los diálogos: nunca en el arranque.
@@ -139,7 +139,7 @@ const EXTENSIONS: &[&str] = &[
     "txt", "log", "patch", "diff", "rst", "adoc", "org", "tex", "bib", "nix",
 ];
 
-/// Archivos que Ridmi abre por nombre, sin extensión (Makefile, LICENSE…).
+/// Archivos que Flashpad abre por nombre, sin extensión (Makefile, LICENSE…).
 const BASENAMES: &[&str] = &[
     "makefile", "dockerfile", "justfile", "jenkinsfile", "vagrantfile", "gemfile",
     "rakefile", "procfile", "brewfile", "license", "licence", "copying", "readme",
@@ -168,7 +168,7 @@ mod tests {
     use super::*;
 
     fn temp_dir() -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!("ridmi-test-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("flashpad-test-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         d
     }
@@ -233,7 +233,7 @@ fn main() {
             take_pending_open
         ])
         .setup(|_app| {
-            eprintln!("[ridmi] setup        en {:?}", T0.get().unwrap().elapsed());
+            eprintln!("[flashpad] setup        en {:?}", T0.get().unwrap().elapsed());
             // Red de seguridad: si la UI falla y nunca llama a startup_ready,
             // la ventana se muestra igualmente.
             let handle = _app.handle().clone();
@@ -259,7 +259,7 @@ fn main() {
         // Cuando la UI termina de cargar, entregamos los archivos que llegaron antes.
         .on_page_load(|webview, payload| {
             if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
-                eprintln!("[ridmi] página      en {:?}", T0.get().unwrap().elapsed());
+                eprintln!("[flashpad] página      en {:?}", T0.get().unwrap().elapsed());
                 let app = webview.app_handle();
                 PAGE_READY.store(true, Ordering::SeqCst);
                 let paths: Vec<String> = app
@@ -286,7 +286,7 @@ fn main() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("error al construir Ridmi")
+        .expect("error al construir Flashpad")
         .run(|app, event| match event {
             // Cmd+Q o "Salir" del menú pasan por el mismo flujo de confirmación.
             RunEvent::ExitRequested { code, api, .. } => {

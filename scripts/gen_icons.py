@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Genera los iconos de Ridmi (PNG, icns, ico) a partir de una imagen fuente.
+"""Genera los iconos de Flashpad (PNG, icns, ico) a partir de una imagen fuente.
 
 Uso: python3 scripts/gen_icons.py [ruta/a/imagen]
-Si no se pasa ruta, usa ridmi.jpeg en la raíz del proyecto.
+Si no se pasa ruta, usa assets/icon-source.jpg.
 El arte se centra, se recorta a cuadrado y se enmascara con el radio de
 esquina estilo macOS Big Sur (~18% del lienzo de 1024).
 """
@@ -18,7 +18,7 @@ ICONS = os.path.join(ROOT, "src-tauri", "icons")
 os.makedirs(ASSETS, exist_ok=True)
 os.makedirs(ICONS, exist_ok=True)
 
-SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "ridmi.jpeg")
+SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "assets", "icon-source.jpg")
 SIZE = 1024
 # Rejilla oficial de iconos de macOS (Big Sur+): la baldosa redondeada mide 824×824
 # centrada en el lienzo de 1024 — el margen transparente es lo que hace que todos

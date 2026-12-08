@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -132,35 +132,35 @@
 <body>
   <div id="tabbar">
     <div id="tablist"></div>
-    <button id="newtab" title="Nueva pestaña (Ctrl/Cmd+T)">+</button>
+    <button id="newtab" title="New tab (Ctrl/Cmd+T)">+</button>
   </div>
   <div id="wrap">
     <div id="hl" aria-hidden="true"></div>
     <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off"
-              placeholder="Escribe aquí…"
-              aria-label="Contenido del archivo"></textarea>
+              placeholder="Type here…"
+              aria-label="File contents"></textarea>
     <div id="find" role="search">
       <div class="row">
-        <button id="findtoggle" title="Mostrar reemplazar (Ctrl/Cmd+Alt+F)">›</button>
-        <input id="findq" type="text" placeholder="Buscar" spellcheck="false"
-               autocapitalize="off" autocomplete="off" aria-label="Buscar en el documento">
+        <button id="findtoggle" title="Show replace (Ctrl/Cmd+Alt+F)">›</button>
+        <input id="findq" type="text" placeholder="Find" spellcheck="false"
+               autocapitalize="off" autocomplete="off" aria-label="Find in document">
         <span id="findcount"></span>
-        <button id="findcase" title="Distinguir mayúsculas">Aa</button>
-        <button id="findprev" title="Anterior (Shift+Enter · Ctrl/Cmd+Shift+G)">↑</button>
-        <button id="findnext" title="Siguiente (Enter · Ctrl/Cmd+G)">↓</button>
-        <button id="findclose" title="Cerrar (Esc)">×</button>
+        <button id="findcase" title="Match case">Aa</button>
+        <button id="findprev" title="Previous (Shift+Enter · Ctrl/Cmd+Shift+G)">↑</button>
+        <button id="findnext" title="Next (Enter · Ctrl/Cmd+G)">↓</button>
+        <button id="findclose" title="Close (Esc)">×</button>
       </div>
       <div class="row repl">
-        <input id="findr" type="text" placeholder="Reemplazar por" spellcheck="false"
-               autocapitalize="off" autocomplete="off" aria-label="Reemplazar por">
-        <button id="replone" class="text" title="Reemplazar y pasar a la siguiente (Enter)">Reemplazar</button>
-        <button id="replall" class="text" title="Reemplazar todas (Ctrl/Cmd+Enter)">Todas</button>
+        <input id="findr" type="text" placeholder="Replace with" spellcheck="false"
+               autocapitalize="off" autocomplete="off" aria-label="Replace with">
+        <button id="replone" class="text" title="Replace and go to next (Enter)" data-i18n>Replace</button>
+        <button id="replall" class="text" title="Replace all (Ctrl/Cmd+Enter)" data-i18n>All</button>
       </div>
     </div>
   </div>
   <div id="status">
-    <span id="path">Listo.</span>
-    <span id="pos">Ln 1, Col 1</span>
+    <span id="path"></span>
+    <span id="pos"></span>
   </div>
 
 <script>
@@ -172,6 +172,64 @@ const appWindow = window.__TAURI__.window.getCurrentWindow();
 const dialog = window.__TAURI__.dialog;
 
 const IS_MAC = navigator.platform.toLowerCase().includes("mac");
+
+/* ---- i18n: English in the code, Spanish through t() ---- */
+const ES = {
+  "New tab (Ctrl/Cmd+T)": "Nueva pestaña (Ctrl/Cmd+T)",
+  "Type here…": "Escribe aquí…",
+  "File contents": "Contenido del archivo",
+  "Show replace (Ctrl/Cmd+Alt+F)": "Mostrar reemplazar (Ctrl/Cmd+Alt+F)",
+  "Find": "Buscar",
+  "Find in document": "Buscar en el documento",
+  "Match case": "Distinguir mayúsculas",
+  "Previous (Shift+Enter · Ctrl/Cmd+Shift+G)": "Anterior (Shift+Enter · Ctrl/Cmd+Shift+G)",
+  "Next (Enter · Ctrl/Cmd+G)": "Siguiente (Enter · Ctrl/Cmd+G)",
+  "Close (Esc)": "Cerrar (Esc)",
+  "Replace with": "Reemplazar por",
+  "Replace and go to next (Enter)": "Reemplazar y pasar a la siguiente (Enter)",
+  "Replace": "Reemplazar",
+  "Replace all (Ctrl/Cmd+Enter)": "Reemplazar todas (Ctrl/Cmd+Enter)",
+  "All": "Todas",
+  "Ready.": "Listo.",
+  "Ln {line}, Col {col}": "Lín {line}, Col {col}",
+  "Unsaved (Ctrl/Cmd+S to save)": "Sin guardar (Ctrl/Cmd+S para guardar)",
+  "Unsaved": "Sin guardar",
+  "Close tab": "Cerrar pestaña",
+  "untitled.md": "sin título.md",
+  "untitled {n}.md": "sin título {n}.md",
+  "“{name}” has unsaved changes. Close it without saving?": "“{name}” tiene cambios sin guardar. ¿Cerrar sin guardar?",
+  "Discard changes": "Descartar cambios",
+  "Cancel": "Cancelar",
+  "Couldn't save: {err}": "No se pudo guardar: {err}",
+  "Couldn't open {name}: {err}": "No se pudo abrir {name}: {err}",
+  "1 tab has unsaved changes. Quit Flashpad anyway?": "Hay 1 pestaña con cambios sin guardar. ¿Cerrar Flashpad de todas formas?",
+  "{n} tabs have unsaved changes. Quit Flashpad anyway?": "Hay {n} pestañas con cambios sin guardar. ¿Cerrar Flashpad de todas formas?",
+  "Quit without saving": "Cerrar sin guardar",
+  "{i} of {n}": "{i} de {n}",
+  "No results": "Sin resultados",
+  "1 replacement.": "1 reemplazo.",
+  "{n} replacements.": "{n} reemplazos.",
+  "Text and code": "Texto y código",
+  "All files": "Todos los archivos",
+};
+let lang = "en";
+function setLang(code) {
+  lang = String(code || "").toLowerCase().startsWith("es") ? "es" : "en";
+  document.documentElement.lang = lang;
+}
+const tr = (s, vars) => t(s, vars);
+function t(s, vars) {
+  let out = (lang === "es" && ES[s]) || s;
+  if (vars) out = out.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
+  return out;
+}
+/* Translates the static markup (titles, placeholders, labels, button text). */
+function applyI18n() {
+  for (const el of document.querySelectorAll("[title]")) el.title = t(el.title);
+  for (const el of document.querySelectorAll("[placeholder]")) el.placeholder = t(el.placeholder);
+  for (const el of document.querySelectorAll("[aria-label]")) el.setAttribute("aria-label", t(el.getAttribute("aria-label")));
+  for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.textContent);
+}
 /* Debe coincidir con EXTENSIONS/BASENAMES en src-tauri/src/main.rs. */
 const OPENABLE_EXTS = new Set([
   "md", "markdown", "mdown", "mkd", "mdx",
@@ -230,7 +288,7 @@ function setStatus(text, isError) {
 }
 function defaultStatus() {
   const t = active();
-  return t ? (t.path || "Sin guardar (Ctrl/Cmd+S para guardar)") : "Listo.";
+  return t ? (t.path || tr("Unsaved (Ctrl/Cmd+S to save)")) : tr("Ready.");
 }
 
 function updateTitle() {
@@ -244,13 +302,13 @@ function renderTabs() {
   for (const t of tabs) {
     const el = document.createElement("div");
     el.className = "tab" + (t.id === activeId ? " active" : "");
-    el.title = t.path || "Sin guardar";
+    el.title = t.path || tr("Unsaved");
     const name = document.createElement("span");
     name.className = "name";
     name.textContent = t.name;
     const close = document.createElement("span");
     close.className = "close " + (t.dirty ? "dirty" : "clean");
-    close.title = "Cerrar pestaña";
+    close.title = tr("Close tab");
     close.addEventListener("click", e => { e.stopPropagation(); closeTab(t.id); });
     el.append(name, close);
     el.addEventListener("mousedown", e => { if (e.button === 1) { e.preventDefault(); closeTab(t.id); } });
@@ -278,11 +336,11 @@ function newTab(init) {
   const t = {
     id: ++tabSeq,
     path: init?.path || null,
-    name: init?.name || (untitledCount === 0 ? "sin título.md" : `sin título ${untitledCount + 1}.md`),
+    name: init?.name || (untitledCount === 0 ? tr("untitled.md") : tr("untitled {n}.md", { n: untitledCount + 1 })),
     content: init?.content || "",
     dirty: init?.dirty ?? false,
   };
-  if (!init?.path) untitledCount++;
+  if (!init?.name) untitledCount++;
   tabs.push(t);
   activate(t.id);
   return t;
@@ -292,8 +350,8 @@ async function closeTab(id) {
   const t = byId(id);
   if (!t) return;
   if (t.dirty) {
-    const discard = await dialog.ask(`“${t.name}” tiene cambios sin guardar. ¿Cerrar sin guardar?`, {
-      title: "Flashpad", kind: "warning", okLabel: "Descartar cambios", cancelLabel: "Cancelar",
+    const discard = await dialog.ask(tr("“{name}” has unsaved changes. Close it without saving?", { name: t.name }), {
+      title: "Flashpad", kind: "warning", okLabel: tr("Discard changes"), cancelLabel: tr("Cancel"),
     });
     if (!discard) return;
   }
@@ -308,21 +366,20 @@ async function save(as) {
   if (!t) return;
   try {
     if (as || !t.path) {
-      const p = await invoke("pick_save_path", { fileName: t.name });
+      const p = await invoke("pick_save_path", { fileName: t.name, filterName: tr("Text and code") });
       if (!p) return;
       t.path = p;
       t.name = basename(p);
     }
-    invoke("write_file", { path: t.path, contents: editor.value }).then(err => {
-      if (err) { setStatus(`No se pudo guardar: ${err}`, true); return; }
-      t.content = editor.value;
-      t.dirty = false;
-      renderTabs();
-      setStatus(t.path);
-      updateTitle();
-    });
+    const contents = editor.value;
+    await invoke("write_file", { path: t.path, contents });
+    t.content = contents;
+    t.dirty = editor.value !== contents;
+    renderTabs();
+    setStatus(t.path);
+    updateTitle();
   } catch (err) {
-    setStatus(`Error: ${err}`, true);
+    setStatus(tr("Couldn't save: {err}", { err }), true);
   }
 }
 
@@ -341,7 +398,7 @@ async function openPaths(paths) {
       newTab({ path: p, name: basename(p), content, dirty: false });
       opened++;
     } catch (err) {
-      setStatus(`No se pudo abrir ${basename(p)}: ${err}`, true);
+      setStatus(tr("Couldn't open {name}: {err}", { name: basename(p), err }), true);
     }
   }
   if (opened) dropEmptyInitialTab();
@@ -359,7 +416,7 @@ function dropEmptyInitialTab() {
 }
 
 async function pickAndOpen() {
-  const paths = await invoke("pick_open_files");
+  const paths = await invoke("pick_open_files", { filterName: tr("Text and code"), allName: tr("All files") });
   if (paths && paths.length) await openPaths(paths);
 }
 
@@ -368,7 +425,7 @@ function updatePos() {
   const before = editor.value.slice(0, pos);
   const line = (before.match(/\n/g) || []).length + 1;
   const col = pos - before.lastIndexOf("\n");
-  posEl.textContent = `Ln ${line}, Col ${col}`;
+  posEl.textContent = tr("Ln {line}, Col {col}", { line, col });
 }
 
 /* ---- cierre total de la app (sin segundo plano) ---- */
@@ -376,8 +433,10 @@ listen("close-requested", async () => {
   const dirtyCount = tabs.filter(t => t.dirty).length;
   if (!dirtyCount) { invoke("quit_app"); return; }
   const quit = await dialog.ask(
-    `Hay ${dirtyCount} pestaña${dirtyCount > 1 ? "s" : ""} con cambios sin guardar. ¿Cerrar Flashpad de todas formas?`,
-    { title: "Flashpad", kind: "warning", okLabel: "Cerrar sin guardar", cancelLabel: "Cancelar" },
+    dirtyCount === 1
+      ? tr("1 tab has unsaved changes. Quit Flashpad anyway?")
+      : tr("{n} tabs have unsaved changes. Quit Flashpad anyway?", { n: dirtyCount }),
+    { title: "Flashpad", kind: "warning", okLabel: tr("Quit without saving"), cancelLabel: tr("Cancel") },
   );
   if (quit) invoke("quit_app");
 }).catch(() => invoke("quit_app"));   // si la UI está rota, cerrar sin preguntar
@@ -449,8 +508,8 @@ function findRender(reveal) {
   const n = find.matches.length;
   findQ.classList.toggle("nomatch", !!findQ.value && !n);
   findCount.textContent = !findQ.value ? "" : n
-    ? `${find.cur + 1} de ${n}${n >= MAX_MATCHES ? "+" : ""}`
-    : "Sin resultados";
+    ? tr("{i} of {n}", { i: find.cur + 1, n: n + (n >= MAX_MATCHES ? "+" : "") })
+    : tr("No results");
 
   const text = editor.value;
   let html = "", last = 0;
@@ -502,7 +561,7 @@ function replaceAll() {
   replaceRange(start, end, out);   // un solo paso de deshacer
   findRun(true);
   findR.focus();
-  setStatus(`${n} reemplazo${n > 1 ? "s" : ""}.`);
+  setStatus(n === 1 ? tr("1 replacement.") : tr("{n} replacements.", { n }));
 }
 
 function toggleReplace() {
@@ -578,12 +637,89 @@ document.addEventListener("selectionchange", () => { if (document.activeElement 
 newtabBtn.addEventListener("click", () => newTab());
 tablist.addEventListener("dblclick", e => { if (e.target === tablist) newTab(); });
 
-/* ---- arranque ---- */
+/* ---- --demo: made-up documents, nothing read from disk ---- */
+const DEMO = {
+  en: [
+    ["welcome.md", `# Welcome to Flashpad
+
+Flashpad is a plain text and Markdown editor that opens in a blink.
+
+## Try it
+
+- Press Ctrl/Cmd+F and search for "fast".
+- Press Ctrl/Cmd+Alt+F to replace.
+- Ctrl/Cmd+T opens a new tab, Ctrl/Cmd+W closes it.
+
+Fast to open, fast to close: closing the window ends the app.
+`],
+    ["notes.txt", `Shopping list
+- coffee beans
+- oat milk
+- fast-drying paint
+
+Ideas
+- a fast way to sort old photos
+- learn the guitar riff from the radio
+`],
+    ["config.toml", `[editor]
+font_size = 16
+tab_width = 4
+wrap = true
+
+[server]
+host = "127.0.0.1"
+port = 8080
+fast_start = true
+`],
+  ],
+  es: [
+    ["bienvenida.md", `# Bienvenido a Flashpad
+
+Flashpad es un editor de texto y Markdown que se abre en un instante.
+
+## Pruébalo
+
+- Pulsa Ctrl/Cmd+F y busca "rápido".
+- Pulsa Ctrl/Cmd+Alt+F para reemplazar.
+- Ctrl/Cmd+T abre una pestaña nueva y Ctrl/Cmd+W la cierra.
+
+Rápido al abrir y rápido al cerrar: cerrar la ventana termina la app.
+`],
+    ["notas.txt", `Lista de la compra
+- café en grano
+- bebida de avena
+- pintura de secado rápido
+
+Ideas
+- una forma rápida de ordenar fotos viejas
+- aprender el riff de guitarra de la radio
+`],
+    ["config.toml", `[editor]
+font_size = 16
+tab_width = 4
+wrap = true
+
+[server]
+host = "127.0.0.1"
+port = 8080
+fast_start = true
+`],
+  ],
+};
+
+/* ---- startup ---- */
 (async () => {
-  // 1º: archivos recibidos por CLI/odoc antes de que la UI existiera.
-  // Así un archivo abierto nunca convive con una pestaña vacía que luego desaparece.
-  const initial = await invoke("take_pending_open").catch(() => []);
-  if (initial.length) await openPaths(initial);
+  // Paths that arrived (CLI / odoc) before the UI existed come first, so an opened
+  // file never shares the window with an empty tab that then disappears.
+  const [initial, demo, langArg] = await invoke("take_startup").catch(() => [[], false, null]);
+  setLang(langArg || navigator.language);
+  applyI18n();
+  if (demo) {
+    for (const [name, content] of DEMO[lang]) newTab({ name, content });
+    activate(tabs[0].id);
+  } else if (initial.length) {
+    await openPaths(initial);
+  }
   if (!tabs.length) newTab();
   invoke("startup_ready").catch(() => {});
 })();

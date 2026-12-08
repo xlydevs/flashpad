@@ -21,6 +21,56 @@ static PAGE_READY: AtomicBool = AtomicBool::new(false);
 /// Rutas recibidas por línea de comandos o eventos odoc antes de que la UI estuviera lista.
 struct PendingOpen(Mutex<Vec<String>>);
 
+/// Startup options from the command line, read once by the UI.
+struct StartupOpts {
+    demo: bool,
+    lang: Option<String>,
+}
+
+const USAGE: &str = "\
+Flashpad: a text and Markdown editor that opens instantly.
+
+Usage: flashpad [options] [files...]
+
+Options:
+  --demo         open with made-up documents (reads nothing from disk)
+  --lang <code>  interface language: en or es (default: system language)
+  -V, --version  print the version and exit
+  -h, --help     print this help and exit
+
+Environment:
+  FLASHPAD_LANG  same as --lang
+";
+
+/// What the command line asks for.
+#[derive(Debug, Default, PartialEq)]
+struct Cli {
+    paths: Vec<String>,
+    demo: bool,
+    lang: Option<String>,
+    version: bool,
+    help: bool,
+}
+
+/// Parses the arguments (without the program name). Unknown options are ignored,
+/// as are the "-psn_..." ones old macOS versions pass; paths are kept as given.
+fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Cli {
+    let mut cli = Cli::default();
+    let mut it = args.into_iter();
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--demo" => cli.demo = true,
+            "-V" | "--version" => cli.version = true,
+            "-h" | "--help" => cli.help = true,
+            "--lang" => cli.lang = it.next(),
+            a if a.starts_with("--lang=") => cli.lang = Some(a["--lang=".len()..].to_string()),
+            a if a.starts_with('-') => {}
+            _ => cli.paths.push(arg),
+        }
+    }
+    cli
+}
+
 /// Entrega rutas a la UI; si aún no cargó, las encola para entregarlas al terminar la carga.
 fn deliver_paths(app: &AppHandle, paths: Vec<String>) {
     if paths.is_empty() {
@@ -44,12 +94,19 @@ fn write_file(path: String, contents: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn pick_open_files(app: AppHandle) -> Option<Vec<String>> {
+fn pick_open_files(
+    app: AppHandle,
+    filter_name: Option<String>,
+    all_name: Option<String>,
+) -> Option<Vec<String>> {
     let files = app
         .dialog()
         .file()
-        .add_filter("Texto y código", EXTENSIONS)
-        .add_filter("Todos los archivos", &["*"])
+        .add_filter(
+            filter_name.as_deref().unwrap_or("Text and code"),
+            EXTENSIONS,
+        )
+        .add_filter(all_name.as_deref().unwrap_or("All files"), &["*"])
         .blocking_pick_files()?;
     Some(
         files
@@ -61,11 +118,15 @@ fn pick_open_files(app: AppHandle) -> Option<Vec<String>> {
 }
 
 #[tauri::command]
-fn pick_save_path(app: AppHandle, file_name: Option<String>) -> Option<String> {
-    let mut builder = app
-        .dialog()
-        .file()
-        .add_filter("Texto y código", EXTENSIONS);
+fn pick_save_path(
+    app: AppHandle,
+    file_name: Option<String>,
+    filter_name: Option<String>,
+) -> Option<String> {
+    let mut builder = app.dialog().file().add_filter(
+        filter_name.as_deref().unwrap_or("Text and code"),
+        EXTENSIONS,
+    );
     if let Some(name) = file_name {
         builder = builder.set_file_name(name);
     }
@@ -84,7 +145,10 @@ fn quit_app(app: AppHandle) {
 
 #[tauri::command]
 fn startup_ready(app: AppHandle) {
-    eprintln!("[flashpad] listo (IPC) en {:?}", T0.get().unwrap().elapsed());
+    eprintln!(
+        "[flashpad] ready (IPC) in {:?}",
+        T0.get().unwrap().elapsed()
+    );
     show_main_window(&app);
 }
 
@@ -102,11 +166,16 @@ fn show_main_window(app: &AppHandle) {
     }
 }
 
-/// La UI lo consulta al arrancar, ANTES de crear la pestaña "sin título",
-/// para que abrir un archivo nunca muestre una pestaña vacía que luego desaparece.
+/// Asked by the UI on startup, BEFORE it creates the "untitled" tab, so opening a
+/// file never shows an empty tab that then disappears.
+/// Returns (paths to open, demo mode, language from --lang / FLASHPAD_LANG).
 #[tauri::command]
-fn take_pending_open(state: State<'_, PendingOpen>) -> Vec<String> {
-    state.0.lock().unwrap().drain(..).collect()
+fn take_startup(
+    pending: State<'_, PendingOpen>,
+    opts: State<'_, StartupOpts>,
+) -> (Vec<String>, bool, Option<String>) {
+    let paths = pending.0.lock().unwrap().drain(..).collect();
+    (paths, opts.demo, opts.lang.clone())
 }
 
 /// Extensiones de texto que Flashpad abre, por categoría. Es la misma lista que
@@ -115,35 +184,183 @@ fn take_pending_open(state: State<'_, PendingOpen>) -> Vec<String> {
 /// rutas (CLI, odoc, re-instancia) y en los diálogos: nunca en el arranque.
 const EXTENSIONS: &[&str] = &[
     // Markdown
-    "md", "markdown", "mdown", "mkd", "mdx",
+    "md",
+    "markdown",
+    "mdown",
+    "mkd",
+    "mdx",
     // Configuración y datos
-    "json", "jsonc", "json5", "yaml", "yml", "toml", "xml", "ini", "cfg", "conf",
-    "config", "properties", "env", "csv", "tsv", "editorconfig", "gitignore",
-    "gitattributes", "gitconfig", "gitmodules", "dockerignore", "npmrc", "nvmrc",
-    "prettierrc", "eslintrc", "babelrc", "stylelintrc", "htaccess", "lock",
-    "desktop", "service", "timer", "socket",
+    "json",
+    "jsonc",
+    "json5",
+    "yaml",
+    "yml",
+    "toml",
+    "xml",
+    "ini",
+    "cfg",
+    "conf",
+    "config",
+    "properties",
+    "env",
+    "csv",
+    "tsv",
+    "editorconfig",
+    "gitignore",
+    "gitattributes",
+    "gitconfig",
+    "gitmodules",
+    "dockerignore",
+    "npmrc",
+    "nvmrc",
+    "prettierrc",
+    "eslintrc",
+    "babelrc",
+    "stylelintrc",
+    "htaccess",
+    "lock",
+    "desktop",
+    "service",
+    "timer",
+    "socket",
     // Web
-    "html", "htm", "css", "scss", "sass", "less", "styl", "js", "mjs", "cjs",
-    "ts", "mts", "cts", "jsx", "tsx", "vue", "svelte", "astro", "hbs", "ejs", "pug",
+    "html",
+    "htm",
+    "css",
+    "scss",
+    "sass",
+    "less",
+    "styl",
+    "js",
+    "mjs",
+    "cjs",
+    "ts",
+    "mts",
+    "cts",
+    "jsx",
+    "tsx",
+    "vue",
+    "svelte",
+    "astro",
+    "hbs",
+    "ejs",
+    "pug",
     // Código fuente
-    "py", "pyi", "ipynb", "rb", "rake", "erb", "haml", "go", "rs", "c", "h",
-    "cpp", "cc", "cxx", "hpp", "hh", "cs", "java", "kt", "kts", "scala", "groovy",
-    "gradle", "swift", "m", "mm", "dart", "lua", "pl", "pm", "php", "r", "jl",
-    "ex", "exs", "erl", "hrl", "hs", "clj", "cljs", "cljc", "edn", "fs", "fsi",
-    "fsx", "zig", "nim", "cr", "v", "sol", "proto", "graphql", "gql", "tf",
-    "tfvars", "hcl", "bzl", "gemspec", "podspec", "prisma", "sql", "asm", "s", "vb",
+    "py",
+    "pyi",
+    "ipynb",
+    "rb",
+    "rake",
+    "erb",
+    "haml",
+    "go",
+    "rs",
+    "c",
+    "h",
+    "cpp",
+    "cc",
+    "cxx",
+    "hpp",
+    "hh",
+    "cs",
+    "java",
+    "kt",
+    "kts",
+    "scala",
+    "groovy",
+    "gradle",
+    "swift",
+    "m",
+    "mm",
+    "dart",
+    "lua",
+    "pl",
+    "pm",
+    "php",
+    "r",
+    "jl",
+    "ex",
+    "exs",
+    "erl",
+    "hrl",
+    "hs",
+    "clj",
+    "cljs",
+    "cljc",
+    "edn",
+    "fs",
+    "fsi",
+    "fsx",
+    "zig",
+    "nim",
+    "cr",
+    "v",
+    "sol",
+    "proto",
+    "graphql",
+    "gql",
+    "tf",
+    "tfvars",
+    "hcl",
+    "bzl",
+    "gemspec",
+    "podspec",
+    "prisma",
+    "sql",
+    "asm",
+    "s",
+    "vb",
     // Scripts
-    "sh", "bash", "zsh", "fish", "ksh", "ps1", "psm1", "psd1", "bat", "cmd",
-    "command", "bashrc", "zshrc", "profile", "bash_profile", "inputrc",
+    "sh",
+    "bash",
+    "zsh",
+    "fish",
+    "ksh",
+    "ps1",
+    "psm1",
+    "psd1",
+    "bat",
+    "cmd",
+    "command",
+    "bashrc",
+    "zshrc",
+    "profile",
+    "bash_profile",
+    "inputrc",
     // Texto
-    "txt", "log", "patch", "diff", "rst", "adoc", "org", "tex", "bib", "nix",
+    "txt",
+    "log",
+    "patch",
+    "diff",
+    "rst",
+    "adoc",
+    "org",
+    "tex",
+    "bib",
+    "nix",
 ];
 
 /// Archivos que Flashpad abre por nombre, sin extensión (Makefile, LICENSE…).
 const BASENAMES: &[&str] = &[
-    "makefile", "dockerfile", "justfile", "jenkinsfile", "vagrantfile", "gemfile",
-    "rakefile", "procfile", "brewfile", "license", "licence", "copying", "readme",
-    "notice", "contributing", "changelog", "authors", "codeowners", "config",
+    "makefile",
+    "dockerfile",
+    "justfile",
+    "jenkinsfile",
+    "vagrantfile",
+    "gemfile",
+    "rakefile",
+    "procfile",
+    "brewfile",
+    "license",
+    "licence",
+    "copying",
+    "readme",
+    "notice",
+    "contributing",
+    "changelog",
+    "authors",
+    "codeowners",
+    "config",
 ];
 
 fn is_openable(path: &str) -> bool {
@@ -163,66 +380,32 @@ fn is_openable(path: &str) -> bool {
     BASENAMES.iter().any(|n| n.eq_ignore_ascii_case(name))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn temp_dir() -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!("flashpad-test-{}", std::process::id()));
-        std::fs::create_dir_all(&d).unwrap();
-        d
-    }
-
-    fn temp_file(name: &str) -> std::path::PathBuf {
-        // Nombre exacto: los archivos sin extensión se detectan por basename.
-        let p = temp_dir().join(name);
-        std::fs::write(&p, "x").unwrap();
-        p
-    }
-
-    #[test]
-    fn abre_texto_conocido() {
-        for name in ["a.md", "a.markdown", "x.json", "x.yaml", "Cargo.toml", "main.rs",
-                     "app.py", "style.css", "run.sh", "notes.txt", ".env", ".gitignore",
-                     "dot.eslintrc", "schema.graphql"] {
-            let p = temp_file(name);
-            assert!(is_openable(p.to_str().unwrap()), "debería abrir {name}");
-            std::fs::remove_file(&p).unwrap();
-        }
-    }
-
-    #[test]
-    fn abre_sin_extension() {
-        for name in ["Makefile", "Dockerfile", "LICENSE", "README", "config"] {
-            let p = temp_file(name);
-            assert!(is_openable(p.to_str().unwrap()), "debería abrir {name}");
-            std::fs::remove_file(&p).unwrap();
-        }
-    }
-
-    #[test]
-    fn rechaza_lo_desconocido() {
-        for name in ["app.exe", "photo.png", "x.zip", "x.pdf", "a.desconocido", ".DS_Store"] {
-            let p = temp_file(name);
-            assert!(!is_openable(p.to_str().unwrap()), "no debería abrir {name}");
-            std::fs::remove_file(&p).unwrap();
-        }
-    }
-}
-
 fn main() {
     T0.get_or_init(Instant::now);
-    let mut pending: Vec<String> = Vec::new();
-    for arg in std::env::args().skip(1) {
-        // macOS antiguos pasaban "-psn_..."; ignorar opciones.
-        if !arg.starts_with('-') && is_openable(&arg) {
-            pending.push(arg);
-        }
+    let cli = parse_args(std::env::args().skip(1));
+    if cli.help {
+        print!("{USAGE}");
+        return;
     }
+    if cli.version {
+        println!("flashpad {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+    let lang = cli.lang.or_else(|| std::env::var("FLASHPAD_LANG").ok());
+    // In demo mode nothing from disk is opened.
+    let pending: Vec<String> = if cli.demo {
+        Vec::new()
+    } else {
+        cli.paths.into_iter().filter(|p| is_openable(p)).collect()
+    };
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(PendingOpen(Mutex::new(pending)))
+        .manage(StartupOpts {
+            demo: cli.demo,
+            lang,
+        })
         .invoke_handler(tauri::generate_handler![
             read_file,
             write_file,
@@ -230,10 +413,13 @@ fn main() {
             pick_save_path,
             quit_app,
             startup_ready,
-            take_pending_open
+            take_startup
         ])
         .setup(|_app| {
-            eprintln!("[flashpad] setup        en {:?}", T0.get().unwrap().elapsed());
+            eprintln!(
+                "[flashpad] setup         in {:?}",
+                T0.get().unwrap().elapsed()
+            );
             // Red de seguridad: si la UI falla y nunca llama a startup_ready,
             // la ventana se muestra igualmente.
             let handle = _app.handle().clone();
@@ -244,22 +430,27 @@ fn main() {
             });
             // Windows/Linux: reabrir con otro .md lo enruta a esta ventana.
             #[cfg(not(target_os = "macos"))]
-            _app.handle().plugin(
-                tauri_plugin_single_instance::init(|app, argv, _cwd| {
-                    let paths: Vec<String> =
-                        argv.into_iter().skip(1).filter(|a| is_openable(a)).collect();
+            _app.handle()
+                .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+                    let paths: Vec<String> = argv
+                        .into_iter()
+                        .skip(1)
+                        .filter(|a| is_openable(a))
+                        .collect();
                     deliver_paths(app, paths);
                     if let Some(win) = app.get_webview_window("main") {
                         let _ = win.set_focus();
                     }
-                }),
-            )?;
+                }))?;
             Ok(())
         })
         // Cuando la UI termina de cargar, entregamos los archivos que llegaron antes.
         .on_page_load(|webview, payload| {
             if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
-                eprintln!("[flashpad] página      en {:?}", T0.get().unwrap().elapsed());
+                eprintln!(
+                    "[flashpad] page loaded   in {:?}",
+                    T0.get().unwrap().elapsed()
+                );
                 let app = webview.app_handle();
                 PAGE_READY.store(true, Ordering::SeqCst);
                 let paths: Vec<String> = app
@@ -286,7 +477,7 @@ fn main() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("error al construir Flashpad")
+        .expect("failed to build Flashpad")
         .run(|app, event| match event {
             // Cmd+Q o "Salir" del menú pasan por el mismo flujo de confirmación.
             RunEvent::ExitRequested { code, api, .. } => {
@@ -309,4 +500,87 @@ fn main() {
             }
             _ => {}
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_dir() -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("flashpad-test-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn temp_file(name: &str) -> std::path::PathBuf {
+        // Nombre exacto: los archivos sin extensión se detectan por basename.
+        let p = temp_dir().join(name);
+        std::fs::write(&p, "x").unwrap();
+        p
+    }
+
+    fn args(v: &[&str]) -> Cli {
+        parse_args(v.iter().map(|s| s.to_string()))
+    }
+
+    #[test]
+    fn parses_flags_and_paths() {
+        let cli = args(&["--demo", "--lang", "es", "a.md", "-psn_0_123", "b.txt"]);
+        assert!(cli.demo);
+        assert_eq!(cli.lang.as_deref(), Some("es"));
+        assert_eq!(cli.paths, vec!["a.md", "b.txt"]);
+        assert_eq!(args(&["--lang=en"]).lang.as_deref(), Some("en"));
+        assert!(args(&["-V"]).version);
+        assert!(args(&["--help"]).help);
+        assert_eq!(args(&[]), Cli::default());
+    }
+
+    #[test]
+    fn abre_texto_conocido() {
+        for name in [
+            "a.md",
+            "a.markdown",
+            "x.json",
+            "x.yaml",
+            "Cargo.toml",
+            "main.rs",
+            "app.py",
+            "style.css",
+            "run.sh",
+            "notes.txt",
+            ".env",
+            ".gitignore",
+            "dot.eslintrc",
+            "schema.graphql",
+        ] {
+            let p = temp_file(name);
+            assert!(is_openable(p.to_str().unwrap()), "debería abrir {name}");
+            std::fs::remove_file(&p).unwrap();
+        }
+    }
+
+    #[test]
+    fn abre_sin_extension() {
+        for name in ["Makefile", "Dockerfile", "LICENSE", "README", "config"] {
+            let p = temp_file(name);
+            assert!(is_openable(p.to_str().unwrap()), "debería abrir {name}");
+            std::fs::remove_file(&p).unwrap();
+        }
+    }
+
+    #[test]
+    fn rechaza_lo_desconocido() {
+        for name in [
+            "app.exe",
+            "photo.png",
+            "x.zip",
+            "x.pdf",
+            "a.desconocido",
+            ".DS_Store",
+        ] {
+            let p = temp_file(name);
+            assert!(!is_openable(p.to_str().unwrap()), "no debería abrir {name}");
+            std::fs::remove_file(&p).unwrap();
+        }
+    }
 }

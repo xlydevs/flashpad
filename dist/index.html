@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flashpad</title>
 <style>
-  /* Paleta y tipografía (estilo xlyUI) */
+  /* Palette and typography (xlyUI style) */
   :root {
     color-scheme: light;
-    --bg: #f7f7f5;             /* fondo general */
-    --surface: #ffffff;        /* superficie flotante */
-    --fg: #37352f;             /* texto principal */
-    --fg-2: #787774;           /* texto secundario */
+    --bg: #f7f7f5;             /* page background */
+    --surface: #ffffff;        /* floating surface */
+    --fg: #37352f;             /* primary text */
+    --fg-2: #787774;           /* secondary text */
     --placeholder: #b9b7b2;
     --border: #e9e9e7;
     --hover: rgba(55, 53, 47, 0.06);
@@ -76,7 +76,7 @@
     caret-color: var(--accent);
     -webkit-user-select: text; user-select: text;
   }
-  /* Capa de resaltado detrás del textarea (solo con el buscador abierto). */
+  /* Highlight layer behind the textarea (only while find is open). */
   #hl { display: none; overflow: hidden; color: transparent; pointer-events: none; }
   #wrap.finding #hl { display: block; }
   #wrap.finding #editor { background: transparent; }
@@ -230,7 +230,7 @@ function applyI18n() {
   for (const el of document.querySelectorAll("[aria-label]")) el.setAttribute("aria-label", t(el.getAttribute("aria-label")));
   for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.textContent);
 }
-/* Debe coincidir con EXTENSIONS/BASENAMES en src-tauri/src/main.rs. */
+/* Must match EXTENSIONS/BASENAMES in src-tauri/src/main.rs. */
 const OPENABLE_EXTS = new Set([
   "md", "markdown", "mdown", "mkd", "mdx",
   "json", "jsonc", "json5", "yaml", "yml", "toml", "xml", "ini", "cfg", "conf",
@@ -294,7 +294,7 @@ function defaultStatus() {
 function updateTitle() {
   const t = active();
   const title = t ? `${t.dirty ? "● " : ""}${t.name} — Flashpad` : "Flashpad";
-  try { appWindow.setTitle(title); } catch { /* permiso no concedido */ }
+  try { appWindow.setTitle(title); } catch { /* permission not granted */ }
 }
 
 function renderTabs() {
@@ -357,7 +357,7 @@ async function closeTab(id) {
   }
   const idx = tabs.indexOf(t);
   tabs = tabs.filter(x => x.id !== id);
-  if (!tabs.length) { invoke("quit_app"); return; }  // última pestaña cerrada → se acaba la app
+  if (!tabs.length) { invoke("quit_app"); return; }  // last tab closed → quit the app
   activate(tabs[Math.max(0, idx - 1)].id);
 }
 
@@ -392,7 +392,7 @@ async function openPaths(paths) {
   for (const p of paths) {
     if (!isPathOpenable(p)) continue;
     const existing = tabs.find(t => t.path === p);
-    if (existing) { activate(existing.id); continue; }   // un archivo solo vive en una pestaña
+    if (existing) { activate(existing.id); continue; }   // a file lives in only one tab
     try {
       const content = await invoke("read_file", { path: p });
       newTab({ path: p, name: basename(p), content, dirty: false });
@@ -405,7 +405,7 @@ async function openPaths(paths) {
   return opened;
 }
 
-/* Si se abrieron archivos, sobra la pestaña "sin título" inicial sin usar. */
+/* If files were opened, the unused initial "untitled" tab is redundant. */
 function dropEmptyInitialTab() {
   if (tabs.length < 2) return;
   const t = tabs[0];
@@ -428,7 +428,7 @@ function updatePos() {
   posEl.textContent = tr("Ln {line}, Col {col}", { line, col });
 }
 
-/* ---- cierre total de la app (sin segundo plano) ---- */
+/* ---- quit the whole app (no background process) ---- */
 listen("close-requested", async () => {
   const dirtyCount = tabs.filter(t => t.dirty).length;
   if (!dirtyCount) { invoke("quit_app"); return; }
@@ -439,13 +439,13 @@ listen("close-requested", async () => {
     { title: "Flashpad", kind: "warning", okLabel: tr("Quit without saving"), cancelLabel: tr("Cancel") },
   );
   if (quit) invoke("quit_app");
-}).catch(() => invoke("quit_app"));   // si la UI está rota, cerrar sin preguntar
+}).catch(() => invoke("quit_app"));   // if the UI is broken, quit without asking
 
-/* ---- entrada de archivos ---- */
+/* ---- file input ---- */
 listen("tauri://drag-drop", e => openPaths(e.payload?.paths || []));
 listen("open-paths", e => openPaths(e.payload || []));
 
-/* ---- buscador (Ctrl/Cmd+F) ---- */
+/* ---- find (Ctrl/Cmd+F) ---- */
 const MAX_MATCHES = 10000;
 const find = { open: false, matchCase: false, matches: [], cur: -1, raf: 0 };
 const escHtml = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -473,8 +473,8 @@ function findClose() {
   if (m) editor.setSelectionRange(m[0], m[1]);
 }
 
-/* Recalcula coincidencias. keepPlace: mantener la actual (edición/cambio de pestaña);
-   si no, saltar a la primera desde el cursor del editor. */
+/* Recomputes matches. keepPlace: keep the current one (after an edit or tab switch);
+   otherwise jump to the first match from the editor cursor. */
 function findRun(keepPlace, fromPos) {
   const q = findQ.value;
   const text = editor.value;
@@ -518,8 +518,8 @@ function findRender(reveal) {
             escHtml(text.slice(a, b)) + "</mark>";
     last = b;
   });
-  hlEl.innerHTML = html + escHtml(text.slice(last)) + " ";   // " ": el textarea muestra la última línea vacía
-  // Misma anchura útil que el textarea aunque tenga barra de scroll.
+  hlEl.innerHTML = html + escHtml(text.slice(last)) + " ";   // " ": the textarea shows the last empty line
+  // Same usable width as the textarea, even with a scrollbar.
   hlEl.style.paddingRight = (32 + editor.offsetWidth - editor.clientWidth) + "px";
 
   const cur = hlEl.querySelector("mark.cur");
@@ -532,12 +532,12 @@ function findRender(reveal) {
   hlEl.scrollTop = editor.scrollTop;
 }
 
-/* Reemplaza [a, b) pasando por el historial del textarea, para que Ctrl/Cmd+Z lo deshaga. */
+/* Replaces [a, b) through the textarea history so Ctrl/Cmd+Z can undo it. */
 function replaceRange(a, b, text) {
   editor.focus();
   editor.setSelectionRange(a, b);
   if (!document.execCommand(text ? "insertText" : "delete", false, text)) {
-    editor.setRangeText(text, a, b, "end");   // sin execCommand: funciona, pero sin deshacer
+    editor.setRangeText(text, a, b, "end");   // no execCommand: works, but cannot be undone
     editor.dispatchEvent(new Event("input"));
   }
 }
@@ -547,7 +547,7 @@ function replaceOne() {
   if (!m) return;
   const r = findR.value;
   replaceRange(m[0], m[1], r);
-  findRun(true, m[0] + r.length);   // siguiente coincidencia tras lo reemplazado
+  findRun(true, m[0] + r.length);   // next match after the replaced text
   findR.focus();
 }
 
@@ -558,7 +558,7 @@ function replaceAll() {
   const start = find.matches[0][0], end = find.matches[n - 1][1];
   let out = "", last = start;
   for (const [a, b] of find.matches) { out += text.slice(last, a) + r; last = b; }
-  replaceRange(start, end, out);   // un solo paso de deshacer
+  replaceRange(start, end, out);   // a single undo step
   findRun(true);
   findR.focus();
   setStatus(n === 1 ? tr("1 replacement.") : tr("{n} replacements.", { n }));
@@ -599,7 +599,7 @@ editor.addEventListener("input", () => {
 });
 window.addEventListener("resize", () => { if (find.open) findRender(false); });
 
-/* ---- atajos de teclado ---- */
+/* ---- keyboard shortcuts ---- */
 window.addEventListener("keydown", e => {
   const mod = IS_MAC ? e.metaKey : e.ctrlKey;
   if (!mod) {
@@ -616,7 +616,7 @@ window.addEventListener("keydown", e => {
   else if (k === "o") { e.preventDefault(); pickAndOpen(); }
   else if (k === "t") { e.preventDefault(); newTab(); }
   else if (k === "w") { e.preventDefault(); if (activeId !== null) closeTab(activeId); }
-  else if (k === "f" || e.code === "KeyF") { e.preventDefault(); findOpen(e.altKey); }   // Alt+F en Mac da "ƒ"
+  else if (k === "f" || e.code === "KeyF") { e.preventDefault(); findOpen(e.altKey); }   // On Mac, Alt+F types "ƒ"
   else if (k === "g") { e.preventDefault(); findStep(e.shiftKey ? -1 : 1); }
 });
 

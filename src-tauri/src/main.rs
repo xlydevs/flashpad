@@ -1,6 +1,6 @@
-// Flashpad — editor mínimo de texto y Markdown.
-// Prioridad #1: arranque instantáneo (sin plugins innecesarios, sin inicialización perezosa).
-// Prioridad #2: cerrar la ventana = terminar el proceso, sin residir en segundo plano.
+// Flashpad — minimal text and Markdown editor.
+// Priority #1: instant startup (no unnecessary plugins, no lazy initialization).
+// Priority #2: closing the window ends the process; nothing stays in the background.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -12,13 +12,13 @@ use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
-/// Instante de arranque del proceso, para medir el tiempo hasta "listo".
+/// Process start time, used to measure the time until "ready".
 static T0: OnceLock<Instant> = OnceLock::new();
 
-/// true cuando la UI ya cargó y escucha eventos.
+/// true once the UI has loaded and is listening for events.
 static PAGE_READY: AtomicBool = AtomicBool::new(false);
 
-/// Rutas recibidas por línea de comandos o eventos odoc antes de que la UI estuviera lista.
+/// Paths received from the command line or odoc events before the UI was ready.
 struct PendingOpen(Mutex<Vec<String>>);
 
 /// Startup options from the command line, read once by the UI.
@@ -71,7 +71,7 @@ fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Cli {
     cli
 }
 
-/// Entrega rutas a la UI; si aún no cargó, las encola para entregarlas al terminar la carga.
+/// Delivers paths to the UI; if it has not loaded yet, queues them until loading finishes.
 fn deliver_paths(app: &AppHandle, paths: Vec<String>) {
     if paths.is_empty() {
         return;
@@ -137,7 +137,7 @@ fn pick_save_path(
         .map(|p| p.to_string_lossy().into_owned())
 }
 
-/// Única forma autorizada de terminar la app: mata el proceso por completo.
+/// The only sanctioned way to quit the app: it terminates the process entirely.
 #[tauri::command]
 fn quit_app(app: AppHandle) {
     app.exit(0);
@@ -152,9 +152,9 @@ fn startup_ready(app: AppHandle) {
     show_main_window(&app);
 }
 
-/// La ventana nace oculta (tauri.conf.json: "visible": false) y se muestra cuando
-/// la UI ya pintó sus pestañas, para no enseñar un recuadro en blanco mientras
-/// arranca WebKit. Idempotente: puede llamarse varias veces.
+/// The window starts hidden (tauri.conf.json: "visible": false) and is shown once
+/// the UI has painted its tabs, so no blank box appears while WebKit starts.
+/// Idempotent: it may be called several times.
 fn show_main_window(app: &AppHandle) {
     static SHOWN: AtomicBool = AtomicBool::new(false);
     if SHOWN.swap(true, Ordering::SeqCst) {
@@ -178,10 +178,10 @@ fn take_startup(
     (paths, opts.demo, opts.lang.clone())
 }
 
-/// Extensiones de texto que Flashpad abre, por categoría. Es la misma lista que
-/// `OPENABLE_EXTS` en dist/index.html y los grupos de tauri.conf.json y
-/// scripts/macos-app.sh; mantenlas sincronizadas. Solo se consulta al recibir
-/// rutas (CLI, odoc, re-instancia) y en los diálogos: nunca en el arranque.
+/// Text extensions Flashpad opens, by category. This is the same list as
+/// `OPENABLE_EXTS` in dist/index.html and the groups in tauri.conf.json and
+/// scripts/macos-app.sh; keep them in sync. Only checked when paths arrive
+/// (CLI, odoc, re-launch) and in the dialogs: never at startup.
 const EXTENSIONS: &[&str] = &[
     // Markdown
     "md",
@@ -189,7 +189,7 @@ const EXTENSIONS: &[&str] = &[
     "mdown",
     "mkd",
     "mdx",
-    // Configuración y datos
+    // Config and data
     "json",
     "jsonc",
     "json5",
@@ -245,7 +245,7 @@ const EXTENSIONS: &[&str] = &[
     "hbs",
     "ejs",
     "pug",
-    // Código fuente
+    // Source code
     "py",
     "pyi",
     "ipynb",
@@ -327,7 +327,7 @@ const EXTENSIONS: &[&str] = &[
     "profile",
     "bash_profile",
     "inputrc",
-    // Texto
+    // Text
     "txt",
     "log",
     "patch",
@@ -340,7 +340,7 @@ const EXTENSIONS: &[&str] = &[
     "nix",
 ];
 
-/// Archivos que Flashpad abre por nombre, sin extensión (Makefile, LICENSE…).
+/// Files Flashpad opens by name, without an extension (Makefile, LICENSE…).
 const BASENAMES: &[&str] = &[
     "makefile",
     "dockerfile",
@@ -371,7 +371,7 @@ fn is_openable(path: &str) -> bool {
     let Some(name) = p.file_name().and_then(|n| n.to_str()) else {
         return false;
     };
-    // ".gitignore" cuenta como extensión "gitignore", igual que en la UI.
+    // ".gitignore" counts as extension "gitignore", same as in the UI.
     if let Some((_, ext)) = name.rsplit_once('.') {
         if EXTENSIONS.iter().any(|e| e.eq_ignore_ascii_case(ext)) {
             return true;
@@ -420,15 +420,15 @@ fn main() {
                 "[flashpad] setup         in {:?}",
                 T0.get().unwrap().elapsed()
             );
-            // Red de seguridad: si la UI falla y nunca llama a startup_ready,
-            // la ventana se muestra igualmente.
+            // Safety net: if the UI fails and never calls startup_ready,
+            // the window is shown anyway.
             let handle = _app.handle().clone();
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(1500));
                 let h = handle.clone();
                 let _ = handle.run_on_main_thread(move || show_main_window(&h));
             });
-            // Windows/Linux: reabrir con otro .md lo enruta a esta ventana.
+            // Windows/Linux: opening another .md routes it to this window.
             #[cfg(not(target_os = "macos"))]
             _app.handle()
                 .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
@@ -444,7 +444,7 @@ fn main() {
                 }))?;
             Ok(())
         })
-        // Cuando la UI termina de cargar, entregamos los archivos que llegaron antes.
+        // When the UI finishes loading, deliver the files that arrived earlier.
         .on_page_load(|webview, payload| {
             if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
                 eprintln!(
@@ -466,8 +466,8 @@ fn main() {
             }
         })
         .on_window_event(|window, event| {
-            // Cerrar la ventana (botón rojo / X) nunca deja la app viva:
-            // se pregunta a la UI por cambios sin guardar y se sale del proceso.
+            // Closing the window (red button / X) never leaves the app running:
+            // the UI is asked about unsaved changes, then the process exits.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let app = window.app_handle();
@@ -479,7 +479,7 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("failed to build Flashpad")
         .run(|app, event| match event {
-            // Cmd+Q o "Salir" del menú pasan por el mismo flujo de confirmación.
+            // Cmd+Q or "Quit" in the menu go through the same confirmation flow.
             RunEvent::ExitRequested { code, api, .. } => {
                 if code.is_none() {
                     api.prevent_exit();
@@ -488,7 +488,7 @@ fn main() {
                     }
                 }
             }
-            // macOS: doble clic en un .md (Finder) con la app ya abierta.
+            // macOS: double-clicking a .md in Finder while the app is already open.
             #[cfg(target_os = "macos")]
             RunEvent::Opened { urls, .. } => {
                 let paths: Vec<String> = urls
@@ -513,7 +513,7 @@ mod tests {
     }
 
     fn temp_file(name: &str) -> std::path::PathBuf {
-        // Nombre exacto: los archivos sin extensión se detectan por basename.
+        // Exact name: extensionless files are detected by their basename.
         let p = temp_dir().join(name);
         std::fs::write(&p, "x").unwrap();
         p
@@ -536,7 +536,7 @@ mod tests {
     }
 
     #[test]
-    fn abre_texto_conocido() {
+    fn opens_known_text() {
         for name in [
             "a.md",
             "a.markdown",
@@ -554,22 +554,22 @@ mod tests {
             "schema.graphql",
         ] {
             let p = temp_file(name);
-            assert!(is_openable(p.to_str().unwrap()), "debería abrir {name}");
+            assert!(is_openable(p.to_str().unwrap()), "should open {name}");
             std::fs::remove_file(&p).unwrap();
         }
     }
 
     #[test]
-    fn abre_sin_extension() {
+    fn opens_extensionless() {
         for name in ["Makefile", "Dockerfile", "LICENSE", "README", "config"] {
             let p = temp_file(name);
-            assert!(is_openable(p.to_str().unwrap()), "debería abrir {name}");
+            assert!(is_openable(p.to_str().unwrap()), "should open {name}");
             std::fs::remove_file(&p).unwrap();
         }
     }
 
     #[test]
-    fn rechaza_lo_desconocido() {
+    fn rejects_unknown() {
         for name in [
             "app.exe",
             "photo.png",
@@ -579,7 +579,7 @@ mod tests {
             ".DS_Store",
         ] {
             let p = temp_file(name);
-            assert!(!is_openable(p.to_str().unwrap()), "no debería abrir {name}");
+            assert!(!is_openable(p.to_str().unwrap()), "should not open {name}");
             std::fs::remove_file(&p).unwrap();
         }
     }

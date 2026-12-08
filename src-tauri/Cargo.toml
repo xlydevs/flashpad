@@ -14,13 +14,13 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 
-# Agrupar varias instancias en una sola ventana en Windows/Linux
-# (en macOS el sistema lo hace nativamente vía RunEvent::Opened)
+# Group multiple instances into one window on Windows/Linux
+# (on macOS the system does this natively via RunEvent::Opened)
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 tauri-plugin-single-instance = "2"
 
-# Compilación release optimizada para arranque rápido:
-# binario pequeño (menos paginación de disco), sin símbolos, un solo codegen unit.
+# Release build optimized for fast startup:
+# small binary (less disk paging), no symbols, a single codegen unit.
 [profile.release]
 opt-level = "s"
 lto = true

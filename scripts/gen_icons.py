@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Genera los iconos de Flashpad (PNG, icns, ico) a partir de una imagen fuente.
+"""Generates the Flashpad icons (PNG, icns, ico) from a source image.
 
-Uso: python3 scripts/gen_icons.py [ruta/a/imagen]
-Si no se pasa ruta, usa assets/icon-source.jpg.
-El arte se centra, se recorta a cuadrado y se enmascara con el radio de
-esquina estilo macOS Big Sur (~18% del lienzo de 1024).
+Usage: python3 scripts/gen_icons.py [path/to/image]
+Without a path, it uses assets/icon-source.jpg.
+The artwork is centred, cropped to a square and masked with the corner
+radius of the macOS Big Sur style (~18% of the 1024 canvas).
 """
 import os
 import subprocess
@@ -20,19 +20,19 @@ os.makedirs(ICONS, exist_ok=True)
 
 SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "assets", "icon-source.jpg")
 SIZE = 1024
-# Rejilla oficial de iconos de macOS (Big Sur+): la baldosa redondeada mide 824×824
-# centrada en el lienzo de 1024 — el margen transparente es lo que hace que todos
-# los iconos del Dock se vean del mismo tamaño.
+# Official macOS icon grid (Big Sur+): the rounded tile is 824×824
+# centred on the 1024 canvas. The transparent margin is what makes all
+# Dock icons look the same size.
 TILE = 824
-RADIUS = 185          # radio de esquina de la baldosa de 824
-SS = 4                # supermuestreo para bordes suaves
-SHADOW_OFFSET = 10    # sombra suave como en la plantilla de Apple
+RADIUS = 185          # corner radius of the 824 tile
+SS = 4                # supersampling for smooth edges
+SHADOW_OFFSET = 10    # soft shadow, as in Apple's template
 SHADOW_BLUR = 12
 SHADOW_ALPHA = 0.30
 
 
 def load_square_art(path: str, side: int) -> Image.Image:
-    """Carga la imagen y la reduce al cuadrado máximo posible (recorte centrado)."""
+    """Loads the image and reduces it to the largest possible square (centred crop)."""
     art = Image.open(path).convert("RGB")
     w, h = art.size
     s = min(w, h)
@@ -50,7 +50,7 @@ def rounded_mask(size: int, radius: int) -> Image.Image:
 
 
 def build_icon(path: str) -> Image.Image:
-    """Lienzo 1024 transparente, sombra suave y baldosa 824 redondeada centrada."""
+    """1024 transparent canvas, soft shadow and a centred rounded 824 tile."""
     icon = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
     offset = (SIZE - TILE) // 2
     mask = rounded_mask(TILE, RADIUS)
@@ -71,18 +71,18 @@ icon = build_icon(SRC)
 big = os.path.join(ASSETS, "icon.png")
 icon.save(big)
 
-# --- PNGs que referencia tauri.conf.json ---
+# --- PNGs referenced by tauri.conf.json ---
 icon.resize((32, 32), Image.LANCZOS).save(os.path.join(ICONS, "32x32.png"))
 icon.resize((128, 128), Image.LANCZOS).save(os.path.join(ICONS, "128x128.png"))
 icon.resize((256, 256), Image.LANCZOS).save(os.path.join(ICONS, "128x128@2x.png"))
 
-# --- .ico para Windows ---
+# --- .ico for Windows ---
 icon.save(
     os.path.join(ICONS, "icon.ico"),
     sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
 )
 
-# --- .icns para macOS vía iconutil ---
+# --- .icns for macOS via iconutil ---
 iconset = os.path.join(ASSETS, "icon.iconset")
 subprocess.run(["rm", "-rf", iconset], check=True)
 os.makedirs(iconset)
@@ -97,4 +97,4 @@ for name, size in [
 subprocess.run(["iconutil", "-c", "icns", iconset, "-o", os.path.join(ICONS, "icon.icns")], check=True)
 subprocess.run(["rm", "-rf", iconset], check=True)
 
-print("iconos generados desde", SRC, "->", ICONS)
+print("icons generated from", SRC, "->", ICONS)

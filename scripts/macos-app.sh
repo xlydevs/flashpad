@@ -1,14 +1,14 @@
 #!/bin/bash
-# Empaqueta Flashpad.app (macOS) a partir del binario release.
-# Uso: ./scripts/macos-app.sh
+# Builds Flashpad.app (macOS) from the release binary.
+# Usage: ./scripts/macos-app.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-echo "→ compilando (release)…"
+echo "→ building (release)…"
 (cd src-tauri && cargo build --release)
 
 APP="Flashpad.app"
-echo "→ ensamblando ${APP}…"
+echo "→ assembling ${APP}…"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp src-tauri/target/release/flashpad "$APP/Contents/MacOS/flashpad"
@@ -19,7 +19,7 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleDevelopmentRegion</key><string>es</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleExecutable</key><string>flashpad</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundleIdentifier</key><string>io.github.xlydevs.flashpad</string>
@@ -35,7 +35,7 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>
-      <key>CFBundleTypeName</key><string>Documento Markdown</string>
+      <key>CFBundleTypeName</key><string>Markdown document</string>
       <key>CFBundleTypeExtensions</key>
       <array>
         <string>md</string>
@@ -48,7 +48,7 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
       <key>CFBundleTypeIconFile</key><string>icon</string>
     </dict>
     <dict>
-      <key>CFBundleTypeName</key><string>Configuración y datos</string>
+      <key>CFBundleTypeName</key><string>Config and data</string>
       <key>CFBundleTypeExtensions</key>
       <array>
         <string>json</string><string>jsonc</string><string>json5</string>
@@ -83,7 +83,7 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
       <key>CFBundleTypeIconFile</key><string>icon</string>
     </dict>
     <dict>
-      <key>CFBundleTypeName</key><string>Código fuente</string>
+      <key>CFBundleTypeName</key><string>Source code</string>
       <key>CFBundleTypeExtensions</key>
       <array>
         <string>py</string><string>pyi</string><string>ipynb</string>
@@ -127,7 +127,7 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
       <key>CFBundleTypeIconFile</key><string>icon</string>
     </dict>
     <dict>
-      <key>CFBundleTypeName</key><string>Texto</string>
+      <key>CFBundleTypeName</key><string>Text</string>
       <key>CFBundleTypeExtensions</key>
       <array>
         <string>txt</string><string>log</string><string>patch</string>
@@ -143,9 +143,9 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 </plist>
 EOF
 
-echo "→ firmando (ad-hoc)…"
+echo "→ signing (ad-hoc)…"
 codesign --force --deep -s - "$APP"
 
-echo "Listo: $APP"
-echo "  open $APP                # arrancar"
-echo "  open -a $APP archivo.py  # abrir cualquier texto/código"
+echo "Done: $APP"
+echo "  open $APP                # launch"
+echo "  open -a $APP file.py     # open any text or code file"

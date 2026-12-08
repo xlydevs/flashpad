@@ -28,7 +28,7 @@
     "active": true,
     "targets": "all",
     "category": "DeveloperTool",
-    "shortDescription": "Editor de Markdown ultrarrápido",
+    "shortDescription": "A text and Markdown editor that opens instantly",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -39,38 +39,38 @@
     "fileAssociations": [
       {
         "ext": ["md", "markdown", "mdown", "mkd", "mdx"],
-        "name": "Documento Markdown",
-        "description": "Documento Markdown",
+        "name": "Markdown document",
+        "description": "Markdown document",
         "role": "Editor"
       },
       {
         "ext": ["json", "jsonc", "json5", "yaml", "yml", "toml", "xml", "ini", "cfg", "conf", "config", "properties", "env", "csv", "tsv", "editorconfig", "gitignore", "gitattributes", "gitconfig", "gitmodules", "dockerignore", "npmrc", "nvmrc", "prettierrc", "eslintrc", "babelrc", "stylelintrc", "htaccess", "lock", "desktop", "service", "timer", "socket"],
-        "name": "Configuración y datos",
-        "description": "Archivos de configuración y datos de texto",
+        "name": "Config and data",
+        "description": "Text config and data files",
         "role": "Editor"
       },
       {
         "ext": ["html", "htm", "css", "scss", "sass", "less", "styl", "js", "mjs", "cjs", "ts", "mts", "cts", "jsx", "tsx", "vue", "svelte", "astro", "hbs", "ejs", "pug"],
         "name": "Web",
-        "description": "Archivos de desarrollo web",
+        "description": "Web development files",
         "role": "Editor"
       },
       {
         "ext": ["py", "pyi", "ipynb", "rb", "rake", "erb", "haml", "go", "rs", "c", "h", "cpp", "cc", "cxx", "hpp", "hh", "cs", "java", "kt", "kts", "scala", "groovy", "gradle", "swift", "m", "mm", "dart", "lua", "pl", "pm", "php", "r", "jl", "ex", "exs", "erl", "hrl", "hs", "clj", "cljs", "cljc", "edn", "fs", "fsi", "fsx", "zig", "nim", "cr", "v", "sol", "proto", "graphql", "gql", "tf", "tfvars", "hcl", "bzl", "gemspec", "podspec", "prisma", "sql", "asm", "s", "vb"],
-        "name": "Código fuente",
-        "description": "Código fuente en cualquier lenguaje",
+        "name": "Source code",
+        "description": "Source code in any language",
         "role": "Editor"
       },
       {
         "ext": ["sh", "bash", "zsh", "fish", "ksh", "ps1", "psm1", "psd1", "bat", "cmd", "command", "bashrc", "zshrc", "profile", "bash_profile", "inputrc"],
         "name": "Scripts",
-        "description": "Scripts de shell y del sistema",
+        "description": "Shell and system scripts",
         "role": "Editor"
       },
       {
         "ext": ["txt", "log", "patch", "diff", "rst", "adoc", "org", "tex", "bib", "nix"],
-        "name": "Texto",
-        "description": "Documentos de texto plano",
+        "name": "Text",
+        "description": "Plain text documents",
         "role": "Editor"
       }
     ]

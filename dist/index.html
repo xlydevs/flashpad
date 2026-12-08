@@ -291,10 +291,20 @@ function defaultStatus() {
   return t ? (t.path || tr("Unsaved (Ctrl/Cmd+S to save)")) : tr("Ready.");
 }
 
-function updateTitle() {
+/* setTitle goes over async IPC and calls can finish out of order, so they run one
+   at a time and only the latest wanted title is sent. */
+let titleWanted = null, titleBusy = false;
+async function updateTitle() {
   const t = active();
-  const title = t ? `${t.dirty ? "● " : ""}${t.name} — Flashpad` : "Flashpad";
-  try { appWindow.setTitle(title); } catch { /* permission not granted */ }
+  titleWanted = t ? `${t.dirty ? "● " : ""}${t.name} — Flashpad` : "Flashpad";
+  if (titleBusy) return;
+  titleBusy = true;
+  while (titleWanted !== null) {
+    const title = titleWanted;
+    titleWanted = null;
+    try { await appWindow.setTitle(title); } catch { /* permission not granted */ }
+  }
+  titleBusy = false;
 }
 
 function renderTabs() {
@@ -452,6 +462,7 @@ const escHtml = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g
 
 function findOpen(withReplace) {
   const sel = editor.value.slice(editor.selectionStart, editor.selectionEnd);
+  const wasOpen = find.open;
   if (sel && !sel.includes("\n")) findQ.value = sel;
   if (withReplace) findBox.classList.add("replacing");
   find.open = true;
@@ -459,7 +470,7 @@ function findOpen(withReplace) {
   const target = withReplace && findQ.value ? findR : findQ;
   target.focus();
   target.select();
-  findRun(false);
+  findRun(wasOpen);   // already open (e.g. showing replace): keep the current match
 }
 
 function findClose() {
